@@ -9,36 +9,41 @@ export default async function Home() {
   return (
     <main className="min-h-screen bg-gray-50 p-4 md:p-8" dir="rtl">
       <div className="max-w-6xl mx-auto">
-        <header className="mb-8 text-center">
-          <h1 className="text-3xl font-bold text-gray-800 mb-2">فروشگاه هایپر پدیده</h1>
-          <p className="text-gray-500">تازه‌ترین میوه‌ها و گوشت‌ها با بهترین کیفیت</p>
+        <header className="mb-6 text-center md:text-right">
+          <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-2">فروشگاه هایپر پدیده</h1>
+          <p className="text-sm md:text-base text-gray-500">تازه‌ترین میوه‌ها و گوشت‌ها با بهترین کیفیت</p>
         </header>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
           {products.map((product) => (
-            <div key={product.id} className="bg-white rounded-xl shadow-md overflow-hidden hover:shadow-lg transition-shadow">
-              <div className="h-48 bg-gray-200 flex items-center justify-center text-gray-400">
-                <span className="text-sm">تصویر محصول</span>
+            <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow flex flex-col">
+              <div className="h-32 md:h-48 bg-gray-100 relative">
+                {/* در اینجا از عکس محصول استفاده می‌کنیم. اگر عکسی نبود، باکس خاکستری می‌شود */}
+                <img 
+                  src={product.image || "/images/placeholder.jpg"} 
+                  alt={product.name}
+                  className="w-full h-full object-cover"
+                  onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x400/e2e8f0/64748b?text=No+Image'; }}
+                />
+                <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-green-700 px-2 py-0.5 rounded-full shadow-sm">
+                  {product.category}
+                </span>
               </div>
-              <div className="p-4">
-                <div className="flex justify-between items-start mb-2">
-                  <h2 className="text-lg font-semibold text-gray-800">{product.name}</h2>
-                  <span className="text-xs bg-green-100 text-green-700 px-2 py-1 rounded-full">
-                    {product.category}
-                  </span>
-                </div>
-                <p className="text-sm text-gray-500 mb-4 h-10 overflow-hidden">
+              
+              <div className="p-3 md:p-4 flex-grow flex flex-col">
+                <h2 className="text-sm md:text-lg font-bold text-gray-800 mb-1 line-clamp-1">{product.name}</h2>
+                <p className="text-[11px] md:text-sm text-gray-500 mb-3 line-clamp-2 flex-grow">
                   {product.description}
                 </p>
-                <div className="flex items-center justify-between mt-auto">
-                  <span className="text-lg font-bold text-gray-900">
-                    {product.price.toLocaleString("fa-IR")} تومان
-                  </span>
-                  <span className="text-xs text-gray-400">
-                    موجودی: {product.stock}
+                
+                <div className="flex items-center justify-between mt-auto pt-2 border-t border-gray-50">
+                  <span className="text-sm md:text-base font-extrabold text-gray-900">
+                    {product.price.toLocaleString("fa-IR")} <span className="text-[10px] font-normal text-gray-500">تومان</span>
                   </span>
                 </div>
-                <AddToCartButton product={product} />
+                <div className="mt-2">
+                   <AddToCartButton product={product} />
+                </div>
               </div>
             </div>
           ))}

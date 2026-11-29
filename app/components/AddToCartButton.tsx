@@ -1,5 +1,4 @@
 "use client";
-
 import { useCart } from "../context/CartContext";
 
 export default function AddToCartButton({ product }: { product: any }) {
@@ -8,9 +7,9 @@ export default function AddToCartButton({ product }: { product: any }) {
   return (
     <button 
       onClick={() => addToCart(product)}
-      style={{ padding: '10px', backgroundColor: '#2563eb', color: 'white', border: 'none', borderRadius: '5px', cursor: 'pointer', marginTop: '10px' }}
+      className="w-full bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white border border-blue-100 transition-colors py-2 rounded-lg text-xs md:text-sm font-semibold"
     >
-      افزودن به سبد خرید
+      افزودن به سبد
     </button>
   );
 }

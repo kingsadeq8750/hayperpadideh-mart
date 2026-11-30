@@ -1,5 +1,6 @@
 import { prisma } from "../lib/prisma";
 import AddToCartButton from "./components/AddToCartButton";
+import { Apple, Beef, ShoppingBasket } from "lucide-react";
 
 export default async function Home() {
   const products = await prisma.product.findMany({
@@ -17,14 +18,18 @@ export default async function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
           {products.map((product) => (
             <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow flex flex-col">
-              <div className="h-32 md:h-48 bg-gray-200 relative flex items-center justify-center overflow-hidden">
-                {/* onError حذف شد تا خطای Server Component رخ ندهد */}
-                <img 
-                  src={product.image || "https://placehold.co/400x400/e2e8f0/64748b?text=No+Image"} 
-                  alt={product.name}
-                  className="w-full h-full object-cover"
-                />
-                <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-green-700 px-2 py-0.5 rounded-full shadow-sm z-10">
+              
+              {/* بخش نمایش آیکون به جای عکس */}
+              <div className="h-32 md:h-48 bg-gray-50 flex items-center justify-center relative">
+                {product.category === "میوه" ? (
+                  <Apple size={48} className="text-green-500 opacity-80" />
+                ) : product.category === "گوشت" ? (
+                  <Beef size={48} className="text-red-500 opacity-80" />
+                ) : (
+                  <ShoppingBasket size={48} className="text-blue-500 opacity-80" />
+                )}
+                
+                <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-gray-700 px-2 py-0.5 rounded-full shadow-sm z-10">
                   {product.category}
                 </span>
               </div>

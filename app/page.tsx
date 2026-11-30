@@ -17,15 +17,14 @@ export default async function Home() {
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-6">
           {products.map((product) => (
             <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow flex flex-col">
-              <div className="h-32 md:h-48 bg-gray-100 relative">
-                {/* در اینجا از عکس محصول استفاده می‌کنیم. اگر عکسی نبود، باکس خاکستری می‌شود */}
+              <div className="h-32 md:h-48 bg-gray-200 relative flex items-center justify-center overflow-hidden">
+                {/* onError حذف شد تا خطای Server Component رخ ندهد */}
                 <img 
-                  src={product.image || "/images/placeholder.jpg"} 
+                  src={product.image || "https://placehold.co/400x400/e2e8f0/64748b?text=No+Image"} 
                   alt={product.name}
                   className="w-full h-full object-cover"
-                  onError={(e) => { e.currentTarget.src = 'https://placehold.co/400x400/e2e8f0/64748b?text=No+Image'; }}
                 />
-                <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-green-700 px-2 py-0.5 rounded-full shadow-sm">
+                <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-green-700 px-2 py-0.5 rounded-full shadow-sm z-10">
                   {product.category}
                 </span>
               </div>

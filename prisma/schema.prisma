@@ -17,3 +17,14 @@ model Product {
   stock       Int      @default(0)
   createdAt   DateTime @default(now())
 }
+
+model Order {
+  id           Int      @id @default(autoincrement())
+  customerName String
+  phone        String
+  address      String
+  total        Int
+  items        Json?    // ذخیره اقلام سفارش به صورت JSON برای سادگی
+  status       String   @default("در حال بررسی")
+  createdAt    DateTime @default(now())
+}

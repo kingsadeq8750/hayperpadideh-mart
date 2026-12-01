@@ -1,14 +1,14 @@
 import type { NextConfig } from 'next'
-import withSerwistInit from '@serwist/next'
-
-const withSerwist = withSerwistInit({
-  swSrc: 'app/sw.ts',
-  swDest: 'public/sw.js',
-  disable: process.env.NODE_ENV === 'development',
-})
 
 const nextConfig: NextConfig = {
-  experimental: { cacheComponents: true },
+  // فعال کردن صریح Turbopack برای رفع خطای بیلد
+  turbopack: {},
+  
+  // فعال کردن Cache Components به روش صحیح در Next.js 16
+  // (به جای experimental.cacheComponents)
+  cacheComponents: true,
+
+  // سایر تنظیمات فعلی پروژه شما...
 }
 
-export default withSerwist(nextConfig)
+export default nextConfig

@@ -1,19 +1,14 @@
 import type { NextConfig } from 'next'
-import withPWAInit from '@ducanh2912/next-pwa'
+import withSerwistInit from '@serwist/next'
 
-const withPWA = withPWAInit({
-  dest: 'public',
+const withSerwist = withSerwistInit({
+  swSrc: 'app/sw.ts',
+  swDest: 'public/sw.js',
   disable: process.env.NODE_ENV === 'development',
-  register: true,
-  workboxOptions: {
-    exclude: [/^\/api\/auth\/.*/i, /^\/api\/.*/i, /_rsc/],
-  },
 })
 
 const nextConfig: NextConfig = {
-  experimental: {
-    cacheComponents: true,
-  },
+  experimental: { cacheComponents: true },
 }
 
-export default withPWA(nextConfig)
+export default withSerwist(nextConfig)

@@ -1,0 +1,9 @@
+[{
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+    "namespace": "android_app",
+    "package_name": "app.vercel.hayperpadidehmartnew.twa",
+    "sha256_cert_fingerprints": ["6C:5A:1B:B8:00:0F:BE:E7:3A:D1:DA:F9:61:81:5F:95:59:7E:C5:E7:45:8C:DE:CA:DC:35:9A:59:BE:BF:FC:34"]
+    }
+    }]
+}]

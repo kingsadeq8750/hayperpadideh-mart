@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 export default function AdminPage() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function AdminPage() {
 
   return (
     <div className="max-w-2xl mx-auto p-6 mt-10 bg-white rounded-xl shadow-lg border border-gray-100" dir="rtl">
-      <h1 className="text-2xl font-bold text-gray-800 mb-6 text-center">پنل مدیریت محصولات</h1>
+      <div className="flex justify-between items-center mb-6"><h1 className="text-2xl font-bold text-gray-800 text-center">پنل مدیریت محصولات</h1><Link href="/admin/orders" className="bg-blue-100 text-blue-700 px-4 py-2 rounded-lg text-sm font-bold">مشاهده سفارشات</Link></div>
       
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

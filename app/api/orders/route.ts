@@ -11,19 +11,38 @@ export async function POST(request: Request) {
     }
 
     const newOrder = await prisma.order.create({
-      data: {
-        customerName,
-        phone,
-        address,
-        total: Number(total),
-        items: items, // ذخیره آرایه محصولات به صورت JSON
-        status: "در حال بررسی",
-      },
+      data: { customerName, phone, address, total: Number(total), items, status: "در حال بررسی" },
     });
 
     return NextResponse.json(newOrder, { status: 201 });
   } catch (error) {
-    console.error("Order error:", error);
     return NextResponse.json({ error: "خطا در ثبت سفارش" }, { status: 500 });
+  }
+}
+
+export async function GET() {
+  try {
+    const orders = await prisma.order.findMany({
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json(orders, { status: 200 });
+  } catch (error) {
+    return NextResponse.json({ error: "خطا در دریافت سفارشات" }, { status: 500 });
+  }
+}
+
+export async function PATCH(request: Request) {
+  try {
+    const body = await request.json();
+    const { id, status } = body;
+
+    const updatedOrder = await prisma.order.update({
+      where: { id: Number(id) },
+      data: { status },
+    });
+
+    return NextResponse.json(updatedOrder, { status: 200 });
+  } catch (error) {
+    return NextResponse.json({ error: "خطا در بروزرسانی" }, { status: 500 });
   }
 }

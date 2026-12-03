@@ -9,12 +9,10 @@ export default async function Home({
 }: {
   searchParams: Promise<{ q?: string; category?: string }>;
 }) {
-  // دریافت پارامترهای جستجو از URL
   const params = await searchParams;
   const search = params.q || "";
   const category = params.category || "";
 
-  // ساخت شرط برای دیتابیس
   const whereClause: any = {};
   if (search) whereClause.name = { contains: search };
   if (category) whereClause.category = category;
@@ -35,11 +33,8 @@ export default async function Home({
       <div className="max-w-6xl mx-auto">
         <header className="mb-6 text-center">
           <h1 className="text-2xl md:text-3xl font-bold text-gray-800 mb-4">فروشگاه هایپر پدیده</h1>
-          
-          {/* نوار جستجو */}
           <SearchBar />
-
-          {/* دکمه‌های فیلتر دسته‌بندی */}
+          
           <div className="flex justify-center gap-2 mb-6 overflow-x-auto pb-2">
             {categories.map((cat) => {
               const isActive = category === cat.value;
@@ -66,18 +61,22 @@ export default async function Home({
             <div className="col-span-full text-center py-12 text-gray-500 bg-white rounded-xl shadow-sm border border-gray-100">
               <ShoppingBasket size={48} className="mx-auto mb-3 text-gray-300" />
               <p className="text-lg font-medium">محصولی یافت نشد!</p>
-              <p className="text-sm mt-1">لطفاً عبارت دیگری را جستجو کنید یا فیلتر را تغییر دهید.</p>
             </div>
           ) : (
             products.map((product) => (
-              <div key={product.id} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow flex flex-col">
-                <div className="h-32 md:h-48 bg-gray-50 flex items-center justify-center relative">
+              /* کارت محصول حالا به عنوان یک لینک عمل می‌کند */
+              <Link 
+                href={`/products/${product.id}`} 
+                key={product.id} 
+                className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow flex flex-col group"
+              >
+                <div className="h-32 md:h-48 bg-gray-50 flex items-center justify-center relative group-hover:bg-gray-100 transition-colors">
                   {product.category === "میوه" ? (
-                    <Apple size={48} className="text-green-500 opacity-80" />
+                    <Apple size={48} className="text-green-500 opacity-80 group-hover:scale-110 transition-transform" />
                   ) : product.category === "گوشت" ? (
-                    <Beef size={48} className="text-red-500 opacity-80" />
+                    <Beef size={48} className="text-red-500 opacity-80 group-hover:scale-110 transition-transform" />
                   ) : (
-                    <ShoppingBasket size={48} className="text-blue-500 opacity-80" />
+                    <ShoppingBasket size={48} className="text-blue-500 opacity-80 group-hover:scale-110 transition-transform" />
                   )}
                   <span className="absolute top-2 right-2 text-[10px] md:text-xs bg-white/90 backdrop-blur-sm text-gray-700 px-2 py-0.5 rounded-full shadow-sm z-10">
                     {product.category}
@@ -85,7 +84,7 @@ export default async function Home({
                 </div>
                 
                 <div className="p-3 md:p-4 flex-grow flex flex-col">
-                  <h2 className="text-sm md:text-lg font-bold text-gray-800 mb-1 line-clamp-1">{product.name}</h2>
+                  <h2 className="text-sm md:text-lg font-bold text-gray-800 mb-1 line-clamp-1 group-hover:text-blue-600 transition-colors">{product.name}</h2>
                   <p className="text-[11px] md:text-sm text-gray-500 mb-3 line-clamp-2 flex-grow">
                     {product.description}
                   </p>
@@ -95,11 +94,9 @@ export default async function Home({
                       {product.price.toLocaleString("fa-IR")} <span className="text-[10px] font-normal text-gray-500">تومان</span>
                     </span>
                   </div>
-                  <div className="mt-2">
-                     <AddToCartButton product={product} />
-                  </div>
+                  {/* دکمه سبد خرید از اینجا حذف شد تا کاربر اول وارد صفحه جزئیات شود */}
                 </div>
-              </div>
+              </Link>
             ))
           )}
         </div>

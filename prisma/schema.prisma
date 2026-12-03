@@ -18,7 +18,7 @@ model Product {
   createdAt   DateTime @default(now())
 }
 
-model order {
+model Order {
   id           Int      @id @default(autoincrement())
   customerName String
   phone        String

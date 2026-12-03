@@ -13,8 +13,10 @@
   "dependencies": {
     "@prisma/client": "^6.19.3",
     "@serwist/turbopack": "^9.6.0",
+    "bcryptjs": "^3.0.3",
     "lucide-react": "^1.84.0",
     "next": "16.4.6",
+    "next-auth": "^5.0.0-beta.32",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "serwist": "^9.6.0",
@@ -24,6 +26,7 @@
     "@prisma/prisma7": "^7.10.1",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/turbopack": "4.3.3",
+    "@types/bcryptjs": "^2.4.6",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",

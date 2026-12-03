@@ -1,39 +1,38 @@
+import type { Metadata } from "next";
+import "./globals.css";
 import { CartProvider } from "./context/CartContext";
-import type { Metadata, Viewport } from 'next'
-import { Suspense } from 'react'
-import './globals.css'
-import ServiceWorkerRegister from '@/components/ServiceWorkerRegister'
+import Link from "next/link";
+import { Suspense } from "react";
+import BottomNav from "./components/BottomNav";
+import { SessionProvider } from "next-auth/react";
+
+export const instant = false;
 
 export const metadata: Metadata = {
-  applicationName: 'هایپرمارت پدیده',
-  title: 'هایپرمارت پدیده',
-  description: 'فروشگاه اینترنتی هایپرمارت پدیده',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'default',
-    title: 'پدیده',
-  },
-}
+  title: "هایپر پدیده | فروشگاه آنلاین",
+  description: "تازه‌ترین میوه‌ها و گوشت‌ها",
+};
 
-export const viewport: Viewport = {
-  themeColor: '#173F32',
-}
-
-export const instant = false
-
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
-      <body>
-        <Suspense fallback={null}>
-          <ServiceWorkerRegister />
-        </Suspense>
-        <CartProvider>{children}</CartProvider>
+      <body className="antialiased bg-gray-50 pb-16 md:pb-0">
+        <SessionProvider>
+          <Suspense fallback={<div className="p-10 text-center">در حال بارگذاری...</div>}>
+            <CartProvider>
+              <header className="hidden md:flex bg-white shadow-sm p-4 justify-between items-center mb-6">
+                <div className="flex gap-6 font-bold text-gray-700">
+                  <Link href="/" className="hover:text-blue-600">فروشگاه</Link>
+                  <Link href="/cart" className="hover:text-blue-600">🛒 سبد خرید</Link>
+                  <Link href="/admin" className="hover:text-blue-600">⚙️ پنل مدیریت</Link>
+                </div>
+              </header>
+              {children}
+              <BottomNav />
+            </CartProvider>
+          </Suspense>
+        </SessionProvider>
       </body>
     </html>
-  )
+  );
 }

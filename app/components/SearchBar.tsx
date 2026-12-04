@@ -21,17 +21,22 @@ export default function SearchBar() {
   };
 
   return (
-    <form onSubmit={handleSearch} className="relative w-full max-w-md mx-auto mb-6">
-      <input
-        type="text"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="جستجوی محصول..."
-        className="w-full border border-gray-300 rounded-full py-2.5 pr-10 pl-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 shadow-sm"
-      />
-      <button type="submit" className="absolute right-3 top-3 text-gray-400 hover:text-blue-500">
-        <Search size={20} />
-      </button>
+    <form onSubmit={handleSearch} className="relative w-full max-w-2xl mx-auto mb-6">
+      <div className="relative flex items-center w-full h-12 rounded-2xl focus-within:shadow-lg bg-white overflow-hidden border border-slate-200 transition-shadow">
+        <div className="grid place-items-center h-full w-12 text-slate-400">
+          <Search size={20} />
+        </div>
+        <input
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="جستجوی محصول (مثلاً سیب...)"
+          className="peer h-full w-full outline-none text-sm text-slate-700 pr-2 bg-transparent"
+        />
+        <button type="submit" className="h-full px-5 bg-blue-600 text-white text-sm font-bold hover:bg-blue-700 transition-colors">
+          جستجو
+        </button>
+      </div>
     </form>
   );
 }

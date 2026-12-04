@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useCart } from "../context/CartContext";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
+import { User, Phone, MapPin, CreditCard, Banknote, ShieldCheck } from "lucide-react";
 
 export default function CheckoutPage() {
   const { cart, total, clearCart } = useCart();
@@ -22,34 +23,23 @@ export default function CheckoutPage() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          ...formData, 
-          total, 
-          items: cart,
-          userId: session?.user?.id // ارسال شناسه کاربر
-        }),
+        body: JSON.stringify({ ...formData, total, items: cart, userId: session?.user?.id }),
       });
 
       const orderData = await res.json();
-
       if (!res.ok) throw new Error("خطا در ثبت سفارش");
 
       if (paymentMethod === "online") {
         const payRes = await fetch("/api/payment/request", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ amount: total, orderId: orderData.id, description: `سفارش شماره ${orderData.id}` }),
+          body: JSON.stringify({ amount: total, orderId: orderData.id, description: `سفارش ${orderData.id}` }),
         });
-
         const payData = await payRes.json();
-        if (payData.url) {
-          clearCart();
-          window.location.href = payData.url;
-        } else {
-          alert("خطا در اتصال به درگاه پرداخت");
-        }
+        if (payData.url) { clearCart(); window.location.href = payData.url; }
+        else { alert("خطا در اتصال به درگاه"); }
       } else {
-        alert("✅ سفارش شما ثبت شد. مبلغ را هنگام تحویل پرداخت کنید.");
+        alert("✅ سفارش شما ثبت شد.");
         clearCart();
         router.push("/");
       }
@@ -61,40 +51,60 @@ export default function CheckoutPage() {
   };
 
   return (
-    <div className="max-w-xl mx-auto p-4 md:p-8 mt-4 bg-white rounded-xl shadow-sm border border-gray-100 mb-20" dir="rtl">
-      <h1 className="text-2xl font-bold text-gray-800 mb-6 text-center">تکمیل اطلاعات سفارش</h1>
+    <div className="max-w-2xl mx-auto p-4 md:p-8 pb-24" dir="rtl">
+      <h1 className="text-2xl font-black text-slate-800 mb-6 flex items-center gap-2">
+        <ShieldCheck className="text-blue-600" />
+        تکمیل سفارش
+      </h1>
       
-      <div className="bg-blue-50 text-blue-800 p-4 rounded-lg mb-6 flex justify-between font-bold text-sm">
-        <span>مبلغ قابل پرداخت:</span>
-        <span>{total.toLocaleString("fa-IR")} تومان</span>
+      <div className="grid grid-cols-1 gap-6">
+        
+        {/* باکس اطلاعات ارسال */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+          <h2 className="text-lg font-bold text-slate-700 mb-4">اطلاعات گیرنده</h2>
+          <form className="space-y-4">
+            <div className="relative">
+              <User className="absolute right-3 top-3.5 text-slate-400" size={20} />
+              <input required type="text" placeholder="نام و نام خانوادگی" 
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pr-10 pl-4 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" 
+                value={formData.customerName} onChange={(e) => setFormData({...formData, customerName: e.target.value})} />
+            </div>
+            <div className="relative">
+              <Phone className="absolute right-3 top-3.5 text-slate-400" size={20} />
+              <input required type="tel" placeholder="شماره تماس" 
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pr-10 pl-4 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" 
+                value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} />
+            </div>
+            <div className="relative">
+              <MapPin className="absolute right-3 top-4 text-slate-400" size={20} />
+              <textarea required rows={3} placeholder="آدرس دقیق پستی..." 
+                className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pr-10 pl-4 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none" 
+                value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} />
+            </div>
+          </form>
+        </div>
+
+        {/* باکس پرداخت */}
+        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+          <div className="flex justify-between items-center mb-6 pb-4 border-b border-slate-100">
+            <span className="text-slate-500 font-medium">مبلغ قابل پرداخت:</span>
+            <span className="text-2xl font-black text-green-600">{total.toLocaleString("fa-IR")} <span className="text-sm">تومان</span></span>
+          </div>
+
+          <div className="space-y-3">
+            <button disabled={loading} onClick={(e) => handleSubmit(e, "online")} type="button" 
+              className="w-full bg-blue-600 text-white py-4 rounded-xl hover:bg-blue-700 transition-all font-bold shadow-lg shadow-blue-200 flex items-center justify-center gap-2 disabled:opacity-50">
+              <CreditCard size={20} />
+              {loading ? "در حال انتقال..." : "پرداخت آنلاین (درگاه بانکی)"}
+            </button>
+            <button disabled={loading} onClick={(e) => handleSubmit(e, "cash")} type="button" 
+              className="w-full bg-slate-100 text-slate-700 py-4 rounded-xl hover:bg-slate-200 transition-all font-bold flex items-center justify-center gap-2 disabled:opacity-50">
+              <Banknote size={20} />
+              پرداخت در محل (هنگام تحویل)
+            </button>
+          </div>
+        </div>
       </div>
-
-      <form className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">نام و نام خانوادگی</label>
-          <input required type="text" className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500" 
-            value={formData.customerName} onChange={(e) => setFormData({...formData, customerName: e.target.value})} placeholder="علی رضایی" />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">شماره تماس</label>
-          <input required type="tel" className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500" 
-            value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} placeholder="۰۹۱۲۳۴۵۶۷۸۹" />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">آدرس دقیق پستی</label>
-          <textarea required rows={3} className="w-full border border-gray-300 rounded-lg p-2.5 focus:ring-blue-500" 
-            value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} placeholder="استان، شهر، خیابان..." />
-        </div>
-
-        <div className="pt-4 border-t border-gray-100 flex flex-col gap-3">
-          <button disabled={loading} onClick={(e) => handleSubmit(e, "online")} type="button" className="w-full bg-green-600 text-white py-3 rounded-lg hover:bg-green-700 transition-colors font-bold disabled:bg-gray-400">
-            {loading ? "در حال انتقال..." : "پرداخت آنلاین"}
-          </button>
-          <button disabled={loading} onClick={(e) => handleSubmit(e, "cash")} type="button" className="w-full bg-gray-100 text-gray-700 py-3 rounded-lg hover:bg-gray-200 transition-colors font-bold disabled:bg-gray-400 border border-gray-300">
-            پرداخت در محل (هنگام تحویل)
-          </button>
-        </div>
-      </form>
     </div>
   );
 }

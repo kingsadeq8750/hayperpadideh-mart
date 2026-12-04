@@ -3,6 +3,7 @@ import { useState } from "react";
 import { signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { Mail, Lock, LogIn } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -28,14 +29,42 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-20 p-6 bg-white rounded-xl shadow-sm border border-gray-100" dir="rtl">
-      <h1 className="text-2xl font-bold text-center mb-6">ورود به حساب</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <input required type="email" placeholder="ایمیل" className="w-full border p-2.5 rounded-lg" onChange={e => setFormData({...formData, email: e.target.value})} />
-        <input required type="password" placeholder="رمز عبور" className="w-full border p-2.5 rounded-lg" onChange={e => setFormData({...formData, password: e.target.value})} />
-        <button disabled={loading} type="submit" className="w-full bg-green-600 text-white py-2.5 rounded-lg hover:bg-green-700 disabled:bg-gray-400">ورود</button>
-      </form>
-      <p className="text-center mt-4 text-sm text-gray-500">حساب ندارید؟ <Link href="/register" className="text-blue-600">ثبت‌نام کنید</Link></p>
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4" dir="rtl">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-8 border border-slate-100">
+        
+        <div className="text-center mb-8">
+          <div className="bg-blue-50 text-blue-600 w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4">
+            <LogIn size={32} />
+          </div>
+          <h1 className="text-2xl font-black text-slate-800">ورود به حساب</h1>
+          <p className="text-sm text-slate-500 mt-2">به هایپر پدیده خوش آمدید</p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          <div className="relative">
+            <Mail className="absolute right-3 top-3.5 text-slate-400" size={20} />
+            <input required type="email" placeholder="ایمیل خود را وارد کنید" 
+              className="w-full bg-slate-50 border border-slate-200 text-slate-700 rounded-xl py-3 pr-10 pl-4 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" 
+              onChange={e => setFormData({...formData, email: e.target.value})} />
+          </div>
+          
+          <div className="relative">
+            <Lock className="absolute right-3 top-3.5 text-slate-400" size={20} />
+            <input required type="password" placeholder="رمز عبور" 
+              className="w-full bg-slate-50 border border-slate-200 text-slate-700 rounded-xl py-3 pr-10 pl-4 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all" 
+              onChange={e => setFormData({...formData, password: e.target.value})} />
+          </div>
+
+          <button disabled={loading} type="submit" 
+            className="w-full bg-blue-600 text-white font-bold py-3.5 rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all disabled:opacity-70 flex justify-center items-center gap-2">
+            {loading ? "در حال ورود..." : "ورود به سایت"}
+          </button>
+        </form>
+
+        <p className="text-center mt-6 text-sm text-slate-500">
+          حساب کاربری ندارید؟ <Link href="/register" className="text-blue-600 font-bold hover:underline">ثبت‌نام کنید</Link>
+        </p>
+      </div>
     </div>
   );
 }

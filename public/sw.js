@@ -1,17 +1,18 @@
-const CACHE_NAME = 'hypermart-v1';
+const CACHE_NAME = 'hayper-padideh-v1';
+const urlsToCache = ['/', '/cart', '/login'];
 
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => {
+      return cache.addAll(urlsToCache);
+    })
+  );
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
-});
-
-// استراتژی ساده: درخواست‌های API و Auth را کش نکن تا مشکل لاگین پیش نیاید
 self.addEventListener('fetch', (event) => {
-  if (event.request.url.includes('/api/')) {
-    return; 
-  }
-  // بقیه درخواست‌ها را می‌توان بعداً برای آفلاین کش کرد
+  event.respondWith(
+    caches.match(event.request).then((response) => {
+      return response || fetch(event.request);
+    })
+  );
 });

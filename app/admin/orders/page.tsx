@@ -13,7 +13,7 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
     whereClause.OR = [
       { customerName: { contains: search } },
       { phone: { contains: search } },
-      { id: isNaN(Number(search)) ? undefined : Number(search) } // جستجو با شماره سفارش
+      { id: isNaN(Number(search)) ? undefined : Number(search) }
     ].filter(Boolean);
   }
   if (statusFilter) {
@@ -37,7 +37,6 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <h1 className="text-2xl font-black text-slate-800">مدیریت سفارشات</h1>
       </div>
 
-      {/* نوار جستجو */}
       <form className="mb-6 relative max-w-md">
         <input 
           type="text" 
@@ -50,7 +49,6 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         <button type="submit" className="hidden">جستجو</button>
       </form>
 
-      {/* فیلتر وضعیت */}
       <div className="flex overflow-x-auto gap-2 mb-6 pb-2 scrollbar-hide">
         {statusTabs.map((tab) => {
           const isActive = statusFilter === (tab === "همه" ? "" : tab);
@@ -118,8 +116,13 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
                 </span>
               </div>
 
-              {/* کامپوننت تغییر وضعیت و ثبت کد رهگیری */}
-              <OrderActions orderId={order.id} currentStatus={order.status} currentTrackingCode={order.trackingCode} />
+              {/* کامپوننت تغییر وضعیت و درخواست پیک */}
+              <OrderActions 
+                orderId={order.id} 
+                currentStatus={order.status} 
+                currentTrackingCode={order.trackingCode} 
+                address={order.address} 
+              />
             </div>
           ))}
         </div>

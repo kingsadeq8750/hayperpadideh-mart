@@ -2,15 +2,27 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Save, Truck } from "lucide-react";
+import { Save, Truck, Bike, Loader2 } from "lucide-react";
 
-export default function OrderActions({ orderId, currentStatus, currentTrackingCode }: { orderId: number, currentStatus: string, currentTrackingCode: string | null }) {
+export default function OrderActions({ 
+  orderId, 
+  currentStatus, 
+  currentTrackingCode, 
+  address 
+}: { 
+  orderId: number, 
+  currentStatus: string, 
+  currentTrackingCode: string | null, 
+  address: string 
+}) {
   const [loading, setLoading] = useState(false);
+  const [requestingCourier, setRequestingCourier] = useState(false);
   const [status, setStatus] = useState(currentStatus);
   const [trackingCode, setTrackingCode] = useState(currentTrackingCode || "");
   const router = useRouter();
 
   const statuses = ["در حال بررسی", "در حال آماده‌سازی", "ارسال شده", "تحویل داده شده", "لغو شده"];
+  const isTehran = address.includes("تهران");
 
   const handleUpdate = async () => {
     setLoading(true);
@@ -23,8 +35,46 @@ export default function OrderActions({ orderId, currentStatus, currentTrackingCo
     setLoading(false);
   };
 
+  const handleRequestCourier = async () => {
+    setRequestingCourier(true);
+    try {
+      const res = await fetch("/api/delivery", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId }),
+      });
+      const data = await res.json();
+      
+      if (res.ok) {
+        alert(`✅ پیک با موفقیت ثبت شد. کد رهگیری: ${data.trackingCode}`);
+        setTrackingCode(data.trackingCode);
+        setStatus("ارسال شده");
+        router.refresh();
+      } else {
+        alert(`❌ ${data.error}`);
+      }
+    } catch (error) {
+      alert("❌ خطای شبکه در ارتباط با الوپیک");
+    } finally {
+      setRequestingCourier(false);
+    }
+  };
+
   return (
     <div className="flex flex-col gap-3 mt-4 pt-4 border-t border-slate-100">
+      
+      {/* دکمه اختصاصی الوپیک برای تهرانی‌ها */}
+      {isTehran && !trackingCode && (
+        <button 
+          onClick={handleRequestCourier}
+          disabled={requestingCourier}
+          className="bg-indigo-600 text-white py-2.5 rounded-lg text-sm font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 disabled:bg-slate-400 shadow-md shadow-indigo-200"
+        >
+          {requestingCourier ? <Loader2 size={18} className="animate-spin" /> : <Bike size={18} />}
+          {requestingCourier ? "در حال ثبت در الوپیک..." : "درخواست پیک الوپیک (ویژه تهران)"}
+        </button>
+      )}
+
       <div className="flex flex-col md:flex-row gap-3">
         <div className="flex-1">
           <label className="text-xs text-slate-500 mb-1 block">تغییر وضعیت</label>
@@ -39,7 +89,7 @@ export default function OrderActions({ orderId, currentStatus, currentTrackingCo
         
         <div className="flex-1">
           <label className="text-xs text-slate-500 mb-1 flex items-center gap-1">
-            <Truck size={14} /> کد رهگیری پستی
+            <Truck size={14} /> کد رهگیری پستی / پیک
           </label>
           <input 
             type="text" 
@@ -54,10 +104,10 @@ export default function OrderActions({ orderId, currentStatus, currentTrackingCo
       <button 
         onClick={handleUpdate}
         disabled={loading}
-        className="bg-blue-600 text-white py-2 rounded-lg text-sm font-bold hover:bg-blue-700 transition-colors flex items-center justify-center gap-2 disabled:bg-slate-400"
+        className="bg-slate-800 text-white py-2 rounded-lg text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 disabled:bg-slate-400"
       >
         <Save size={16} />
-        {loading ? "در حال ذخیره..." : "ذخیره تغییرات سفارش"}
+        {loading ? "در حال ذخیره..." : "ذخیره تغییرات دستی"}
       </button>
     </div>
   );

@@ -5,18 +5,22 @@ import Link from "next/link";
 import { Suspense } from "react";
 import BottomNav from "./components/BottomNav";
 import { SessionProvider } from "next-auth/react";
+import RegisterSW from "./components/RegisterSW";
+import PwaInstallPrompt from "./components/PwaInstallPrompt";
 
 export const instant = false;
 
 export const metadata: Metadata = {
   title: "هایپر پدیده | فروشگاه آنلاین",
   description: "تازه‌ترین میوه‌ها و گوشت‌ها",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
       <body className="antialiased bg-gray-50 pb-16 md:pb-0">
+        <RegisterSW />
         <SessionProvider>
           <Suspense fallback={<div className="p-10 text-center">در حال بارگذاری...</div>}>
             <CartProvider>
@@ -29,6 +33,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </header>
               {children}
               <BottomNav />
+              <PwaInstallPrompt />
             </CartProvider>
           </Suspense>
         </SessionProvider>

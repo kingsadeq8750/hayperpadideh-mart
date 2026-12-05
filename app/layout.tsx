@@ -6,7 +6,6 @@ import { Suspense } from "react";
 import BottomNav from "./components/BottomNav";
 import { SessionProvider } from "next-auth/react";
 import RegisterSW from "./components/RegisterSW";
-import PwaInstallPrompt from "./components/PwaInstallPrompt";
 
 export const instant = false;
 
@@ -33,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </header>
               {children}
               <BottomNav />
-              <PwaInstallPrompt />
+              {/* PwaInstallPrompt موقتا حذف شد */}
             </CartProvider>
           </Suspense>
         </SessionProvider>

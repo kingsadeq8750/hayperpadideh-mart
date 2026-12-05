@@ -1,15 +1,16 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, ShoppingBag, Package, Home } from "lucide-react";
+import { LayoutDashboard, ShoppingBag, Package, Home, BarChart3 } from "lucide-react";
 
 export default function AdminBottomNav() {
   const pathname = usePathname();
 
   const navItems = [
     { name: "داشبورد", href: "/admin", icon: LayoutDashboard },
+    { name: "گزارش فروش", href: "/admin/reports", icon: BarChart3 },
     { name: "سفارشات", href: "/admin/orders", icon: ShoppingBag },
-    { name: "محصولات", href: "/admin#products", icon: Package }, // اسکرول به فرم محصولات
+    { name: "محصولات", href: "/admin#products", icon: Package },
     { name: "سایت", href: "/", icon: Home },
   ];
 
@@ -21,9 +22,9 @@ export default function AdminBottomNav() {
           return (
             <Link key={item.name} href={item.href} className="relative flex flex-col items-center justify-center w-full h-full space-y-1">
               <div className={`relative p-1.5 rounded-xl transition-all duration-300 ${isActive ? "bg-blue-600 text-white" : "text-slate-400 hover:text-white"}`}>
-                <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
+                <item.icon size={20} strokeWidth={isActive ? 2.5 : 2} />
               </div>
-              <span className={`text-[10px] font-bold ${isActive ? "text-white" : "text-slate-400"}`}>{item.name}</span>
+              <span className={`text-[9px] font-bold ${isActive ? "text-white" : "text-slate-400"}`}>{item.name}</span>
             </Link>
           );
         })}

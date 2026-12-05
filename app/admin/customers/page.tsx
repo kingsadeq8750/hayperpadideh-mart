@@ -1,10 +1,21 @@
 import { prisma } from "../../../lib/prisma";
 import Link from "next/link";
-import { ArrowRight, User, Mail, Phone, ShoppingBag } from "lucide-react";
+import { ArrowRight, User, Mail, ShoppingBag, Search, Tag } from "lucide-react";
 
-export default async function CustomersPage() {
-  // گرفتن تمام کاربران به همراه سفارشاتشان
+export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
+  const params = await searchParams;
+  const search = params.q || "";
+
+  const whereClause: any = {};
+  if (search) {
+    whereClause.OR = [
+      { name: { contains: search } },
+      { email: { contains: search } }
+    ];
+  }
+
   const users = await prisma.user.findMany({
+    where: whereClause,
     include: {
       orders: {
         where: { status: { contains: "پرداخت شده" } },
@@ -17,7 +28,6 @@ export default async function CustomersPage() {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 mb-20" dir="rtl">
       
-      {/* هدر صفحه */}
       <div className="flex items-center gap-4 mb-8">
         <Link href="/admin" className="bg-slate-100 p-2 rounded-xl text-slate-600 hover:bg-slate-200 transition-colors">
           <ArrowRight size={20} />
@@ -28,13 +38,25 @@ export default async function CustomersPage() {
         </div>
       </div>
 
+      {/* نوار جستجو */}
+      <form className="mb-6 relative max-w-md">
+        <input 
+          type="text" 
+          name="q"
+          defaultValue={search}
+          placeholder="جستجوی نام یا ایمیل مشتری..."
+          className="w-full bg-white border border-slate-200 rounded-xl py-3 pr-10 pl-4 text-sm focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 shadow-sm"
+        />
+        <Search className="absolute right-3 top-3.5 text-slate-400" size={18} />
+        <button type="submit" className="hidden">جستجو</button>
+      </form>
+
       <div className="bg-white rounded-2xl shadow-sm border border-slate-100 overflow-hidden">
         {users.length === 0 ? (
-          <div className="p-10 text-center text-slate-500">هیچ مشتری ثبت‌نام نکرده است.</div>
+          <div className="p-10 text-center text-slate-500">هیچ مشتری یافت نشد.</div>
         ) : (
           <div className="divide-y divide-slate-100">
             {users.map((user) => {
-              // محاسبه مجموع خرید و تعداد سفارشات
               const totalSpent = user.orders.reduce((sum, order) => sum + order.total, 0);
               const orderCount = user.orders.length;
 
@@ -52,8 +74,18 @@ export default async function CustomersPage() {
                       <h3 className="font-bold text-slate-800">{user.name || "کاربر بدون نام"}</h3>
                       <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
                         <span className="flex items-center gap-1"><Mail size={12} /> {user.email}</span>
-                        {user.role === "ADMIN" && <span className="bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full text-[10px] font-bold">مدیر</span>}
                       </div>
+                      
+                      {/* نمایش برچسب‌ها در لیست */}
+                      {user.tags && (
+                        <div className="flex flex-wrap gap-1 mt-2">
+                          {user.tags.split(',').map((tag, idx) => (
+                            <span key={idx} className="bg-slate-100 text-slate-600 text-[10px] px-2 py-0.5 rounded-full flex items-center gap-1 border border-slate-200">
+                              <Tag size={10} /> {tag.trim()}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 

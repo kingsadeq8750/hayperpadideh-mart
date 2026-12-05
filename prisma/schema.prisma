@@ -36,7 +36,9 @@ model User {
   name          String?
   email         String?   @unique
   password      String?
-  role          String    @default("USER") // فیلد جدید
+  role          String    @default("USER")
+  tags          String?   // فیلد جدید برای برچسب‌ها
+  adminNotes    String?   // فیلد جدید برای یادداشت مدیر
   emailVerified DateTime?
   image         String?
   accounts      Account[]

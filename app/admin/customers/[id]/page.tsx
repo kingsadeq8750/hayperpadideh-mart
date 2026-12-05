@@ -1,19 +1,15 @@
 import { prisma } from "../../../../lib/prisma";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, User, Mail, MapPin, Phone, Package } from "lucide-react";
+import { ArrowRight, User, Mail, MapPin, Phone, Package, Tag } from "lucide-react";
+import CustomerEditForm from "../../../components/CustomerEditForm";
 
 export default async function CustomerProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  // گرفتن اطلاعات کاربر به همراه سفارشات
   const user = await prisma.user.findUnique({
     where: { id },
-    include: {
-      orders: {
-        orderBy: { createdAt: "desc" }
-      }
-    }
+    include: { orders: { orderBy: { createdAt: "desc" } } }
   });
 
   if (!user) notFound();
@@ -34,29 +30,45 @@ export default async function CustomerProfile({ params }: { params: Promise<{ id
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         
-        {/* کارت اطلاعات مشتری */}
-        <div className="md:col-span-1 bg-white p-6 rounded-2xl shadow-sm border border-slate-100 h-fit">
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="bg-blue-50 text-blue-600 p-5 rounded-full mb-4">
-              <User size={40} />
+        {/* ستون سمت راست: اطلاعات و فرم ویرایش */}
+        <div className="md:col-span-1">
+          <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
+            <div className="flex flex-col items-center text-center mb-6">
+              <div className="bg-blue-50 text-blue-600 p-5 rounded-full mb-4">
+                <User size={40} />
+              </div>
+              <h2 className="text-xl font-bold text-slate-800">{user.name || "بدون نام"}</h2>
+              <span className="text-sm text-slate-500 mt-1">{user.role === "ADMIN" ? "مدیر سایت" : "مشتری"}</span>
+              
+              {/* نمایش برچسب‌ها */}
+              {user.tags && (
+                <div className="flex flex-wrap justify-center gap-1 mt-3">
+                  {user.tags.split(',').map((tag, idx) => (
+                    <span key={idx} className="bg-blue-100 text-blue-700 text-[10px] font-bold px-2 py-1 rounded-full flex items-center gap-1">
+                      <Tag size={10} /> {tag.trim()}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
-            <h2 className="text-xl font-bold text-slate-800">{user.name || "بدون نام"}</h2>
-            <span className="text-sm text-slate-500 mt-1">{user.role === "ADMIN" ? "مدیر سایت" : "مشتری"}</span>
+            
+            <div className="space-y-4 border-t border-slate-100 pt-4">
+              <div className="flex items-center gap-3 text-slate-600">
+                <Mail size={18} className="text-slate-400" />
+                <span className="text-sm dir-ltr">{user.email}</span>
+              </div>
+              <div className="flex items-center gap-3 text-slate-600">
+                <Package size={18} className="text-slate-400" />
+                <span className="text-sm">مجموع خرید: <span className="font-bold text-green-600">{totalSpent.toLocaleString("fa-IR")} تومان</span></span>
+              </div>
+            </div>
           </div>
-          
-          <div className="space-y-4 border-t border-slate-100 pt-4">
-            <div className="flex items-center gap-3 text-slate-600">
-              <Mail size={18} className="text-slate-400" />
-              <span className="text-sm dir-ltr">{user.email}</span>
-            </div>
-            <div className="flex items-center gap-3 text-slate-600">
-              <Package size={18} className="text-slate-400" />
-              <span className="text-sm">مجموع خرید: <span className="font-bold text-green-600">{totalSpent.toLocaleString("fa-IR")} تومان</span></span>
-            </div>
-          </div>
+
+          {/* فرم یادداشت و برچسب */}
+          <CustomerEditForm userId={user.id} initialTags={user.tags || ""} initialNotes={user.adminNotes || ""} />
         </div>
 
-        {/* تاریخچه سفارشات */}
+        {/* ستون سمت چپ: تاریخچه سفارشات */}
         <div className="md:col-span-2">
           <h3 className="text-lg font-bold text-slate-800 mb-4">تاریخچه سفارشات ({user.orders.length})</h3>
           

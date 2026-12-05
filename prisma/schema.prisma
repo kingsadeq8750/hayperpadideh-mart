@@ -26,6 +26,7 @@ model Order {
   total        Int
   items        Json?
   status       String   @default("در حال بررسی")
+  trackingCode String?  // فیلد جدید
   userId       String?
   user         User?    @relation(fields: [userId], references: [id])
   createdAt    DateTime @default(now())
@@ -37,8 +38,8 @@ model User {
   email         String?   @unique
   password      String?
   role          String    @default("USER")
-  tags          String?   // فیلد جدید برای برچسب‌ها
-  adminNotes    String?   // فیلد جدید برای یادداشت مدیر
+  tags          String?
+  adminNotes    String?
   emailVerified DateTime?
   image         String?
   accounts      Account[]

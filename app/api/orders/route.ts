@@ -12,13 +12,8 @@ export async function POST(request: Request) {
 
     const newOrder = await prisma.order.create({
       data: { 
-        customerName, 
-        phone, 
-        address, 
-        total: Number(total), 
-        items, 
-        status: "در حال بررسی",
-        userId: userId || null // اتصال سفارش به کاربر (اگر لاگین باشد)
+        customerName, phone, address, total: Number(total), items, 
+        status: "در حال بررسی", userId: userId || null 
       },
     });
 
@@ -28,25 +23,17 @@ export async function POST(request: Request) {
   }
 }
 
-export async function GET() {
-  try {
-    const orders = await prisma.order.findMany({
-      orderBy: { createdAt: "desc" },
-    });
-    return NextResponse.json(orders, { status: 200 });
-  } catch (error) {
-    return NextResponse.json({ error: "خطا در دریافت سفارشات" }, { status: 500 });
-  }
-}
-
 export async function PATCH(request: Request) {
   try {
     const body = await request.json();
-    const { id, status } = body;
+    const { id, status, trackingCode } = body;
 
     const updatedOrder = await prisma.order.update({
       where: { id: Number(id) },
-      data: { status },
+      data: { 
+        status, 
+        trackingCode: trackingCode !== undefined ? trackingCode : undefined 
+      },
     });
 
     return NextResponse.json(updatedOrder, { status: 200 });

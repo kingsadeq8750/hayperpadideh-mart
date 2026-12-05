@@ -10,6 +10,9 @@ export default function BottomNav() {
   const { data: session } = useSession();
   const { cart } = useCart();
 
+  // اگر در صفحات ادمین هستیم، این منو را نشان نده
+  if (pathname.startsWith("/admin")) return null;
+
   const cartItemsCount = cart.reduce((total, item) => total + item.quantity, 0);
 
   const navItems = [
@@ -27,8 +30,6 @@ export default function BottomNav() {
             <Link key={item.name} href={item.href} className="relative flex flex-col items-center justify-center w-full h-full space-y-1">
               <div className={`relative p-1.5 rounded-xl transition-all duration-300 ${isActive ? "bg-blue-50 text-blue-600" : "text-slate-400 hover:text-slate-600"}`}>
                 <item.icon size={22} strokeWidth={isActive ? 2.5 : 2} />
-                
-                {/* نشانگر تعداد سبد خرید */}
                 {item.badge && item.badge > 0 ? (
                   <span className="absolute -top-1 -right-1 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white shadow-sm ring-2 ring-white">
                     {item.badge}

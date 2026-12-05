@@ -6,7 +6,8 @@ import { Suspense } from "react";
 import BottomNav from "./components/BottomNav";
 import { SessionProvider } from "next-auth/react";
 import RegisterSW from "./components/RegisterSW";
-import PwaInstallPrompt from "./components/PwaInstallPrompt"; // برگرداندیم!
+import PwaInstallPrompt from "./components/PwaInstallPrompt";
+import { Toaster } from "react-hot-toast"; // اضافه شد
 
 export const instant = false;
 
@@ -27,6 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fa" dir="rtl">
       <body className="antialiased bg-gray-50 pb-16 md:pb-0">
+        <Toaster position="top-center" toastOptions={{ style: { fontFamily: 'Vazirmatn', borderRadius: '12px' } }} />
         <RegisterSW />
         <SessionProvider>
           <Suspense fallback={<div className="p-10 text-center">در حال بارگذاری...</div>}>
@@ -40,10 +42,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </header>
               {children}
               <BottomNav />
-              
-              {/* دکمه نصب اپلیکیشن (ربات اندروید و آیفون) */}
               <PwaInstallPrompt />
-              
             </CartProvider>
           </Suspense>
         </SessionProvider>

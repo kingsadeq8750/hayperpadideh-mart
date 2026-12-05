@@ -12,7 +12,6 @@ export default async function ProfilePage() {
     redirect("/login");
   }
 
-  // دریافت سفارشات کاربر به همراه کد رهگیری
   const orders = await prisma.order.findMany({
     where: { userId: session.user.id },
     orderBy: { createdAt: "desc" },
@@ -85,10 +84,9 @@ export default async function ProfilePage() {
                   <span className="font-black text-lg text-slate-800">{order.total.toLocaleString("fa-IR")} <span className="text-xs font-medium text-slate-500">تومان</span></span>
                 </div>
                 
-                {/* نمایش کد رهگیری به کاربر */}
                 {order.trackingCode ? (
                   <div className="text-left bg-blue-50 p-2 rounded-lg border border-blue-100">
-                    <span className="text-[10px] text-blue-600 block mb-1 flex items-center gap-1"><Truck size={12}/> کد رهگیری پستی:</span>
+                    <span className="text-[10px] text-blue-600 block mb-1 flex items-center gap-1"><Truck size={12}/> کد رهگیری:</span>
                     <span className="font-bold text-sm text-blue-800 tracking-wider dir-ltr block">{order.trackingCode}</span>
                   </div>
                 ) : (

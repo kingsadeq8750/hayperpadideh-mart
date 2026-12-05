@@ -4,7 +4,11 @@ import { useState } from "react";
 import { useCart } from "../context/CartContext";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { User, Phone, MapPin, CreditCard, Banknote, ShieldCheck } from "lucide-react";
+import dynamic from "next/dynamic";
+import { User, Phone, MapPin, CreditCard, Banknote, ShieldCheck, CheckCircle2 } from "lucide-react";
+
+// لود داینامیک نقشه (بدون SSR)
+const MapPicker = dynamic(() => import("../components/MapPicker"), { ssr: false });
 
 export default function CheckoutPage() {
   const { cart, total, clearCart } = useCart();
@@ -12,10 +16,12 @@ export default function CheckoutPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({ customerName: "", phone: "", address: "" });
+  const [location, setLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent, paymentMethod: "cash" | "online") => {
     e.preventDefault();
     if (cart.length === 0) return alert("سبد خرید خالی است!");
+    if (!location) return alert("لطفاً موقعیت خود را روی نقشه مشخص کنید تا پیک بتواند به شما مراجعه کند.");
     
     setLoading(true);
 
@@ -23,7 +29,14 @@ export default function CheckoutPage() {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...formData, total, items: cart, userId: session?.user?.id }),
+        body: JSON.stringify({ 
+          ...formData, 
+          total, 
+          items: cart, 
+          userId: session?.user?.id,
+          lat: location.lat,
+          lng: location.lng
+        }),
       });
 
       const orderData = await res.json();
@@ -77,9 +90,20 @@ export default function CheckoutPage() {
             </div>
             <div className="relative">
               <MapPin className="absolute right-3 top-4 text-slate-400" size={20} />
-              <textarea required rows={3} placeholder="آدرس دقیق پستی..." 
+              <textarea required rows={2} placeholder="آدرس دقیق پستی (خیابان، کوچه، پلاک)..." 
                 className="w-full bg-slate-50 border border-slate-200 rounded-xl py-3 pr-10 pl-4 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all resize-none" 
                 value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} />
+            </div>
+            
+            {/* نقشه انتخاب موقعیت */}
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-2">انتخاب موقعیت روی نقشه <span className="text-red-500">*</span></label>
+              <MapPicker onSelect={(lat, lng) => setLocation({ lat, lng })} />
+              {location && (
+                <p className="text-xs text-green-600 mt-2 flex items-center gap-1 font-bold">
+                  <CheckCircle2 size={14} /> موقعیت شما با موفقیت ثبت شد (Lat: {location.lat.toFixed(4)}, Lng: {location.lng.toFixed(4)})
+                </p>
+              )}
             </div>
           </form>
         </div>

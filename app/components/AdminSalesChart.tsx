@@ -2,10 +2,9 @@
 
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
 
-// تعریف نوع داده‌هایی که از سرور می‌آیند
 type ChartData = {
-  name: string; // روز هفته (مثلاً: شنبه)
-  total: number; // مجموع فروش آن روز
+  name: string; 
+  total: number; 
 };
 
 export default function AdminSalesChart({ data }: { data: ChartData[] }) {
@@ -33,7 +32,8 @@ export default function AdminSalesChart({ data }: { data: ChartData[] }) {
             <Tooltip 
               contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', fontFamily: 'Vazirmatn' }}
               labelStyle={{ color: '#64748b', marginBottom: '4px' }}
-              formatter={(value: number) => [`${value.toLocaleString("fa-IR")} تومان`, "فروش"]}
+              /* اینجا تایپ را به any تغییر دادیم تا ارور ندهد */
+              formatter={(value: any) => [`${Number(value).toLocaleString("fa-IR")} تومان`, "فروش"]}
             />
             <Line 
               type="monotone" 

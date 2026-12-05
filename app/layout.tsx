@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { CartProvider } from "./context/CartContext";
 import Link from "next/link";
@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import BottomNav from "./components/BottomNav";
 import { SessionProvider } from "next-auth/react";
 import RegisterSW from "./components/RegisterSW";
+import PwaInstallPrompt from "./components/PwaInstallPrompt"; // برگرداندیم!
 
 export const instant = false;
 
@@ -13,6 +14,13 @@ export const metadata: Metadata = {
   title: "هایپر پدیده | فروشگاه آنلاین",
   description: "تازه‌ترین میوه‌ها و گوشت‌ها",
   manifest: "/manifest.webmanifest",
+};
+
+export const viewport: Viewport = {
+  themeColor: "#2563eb",
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -32,7 +40,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               </header>
               {children}
               <BottomNav />
-              {/* PwaInstallPrompt موقتا حذف شد */}
+              
+              {/* دکمه نصب اپلیکیشن (ربات اندروید و آیفون) */}
+              <PwaInstallPrompt />
+              
             </CartProvider>
           </Suspense>
         </SessionProvider>

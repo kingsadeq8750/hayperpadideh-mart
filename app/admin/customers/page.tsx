@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/prisma";
 import Link from "next/link";
-import { ArrowRight, User, Mail, ShoppingBag, Search, Tag, Download, Crown, AlertTriangle, Sparkles } from "lucide-react";
+import { ArrowRight, User, Mail, ShoppingBag, Search, Tag, Download, Crown, TriangleAlert, Sparkles } from "lucide-react";
 import BulkSmsButton from "../../components/BulkSmsButton";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string, segment?: string }> }) {
@@ -48,7 +48,7 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
     } else if (daysSinceLastOrder > 30 && daysSinceLastOrder !== 9999) {
       segmentType = "در خطر";
       segmentColor = "bg-red-100 text-red-700 border-red-200";
-      icon = <AlertTriangle size={12} />;
+      icon = <TriangleAlert size={12} />; // آیکون اصلاح شد
     } else if (orderCount === 1 && daysSinceLastOrder <= 7) {
       segmentType = "جدید";
       segmentColor = "bg-green-100 text-green-700 border-green-200";
@@ -91,7 +91,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
           >
             <Download size={18} /> خروجی اکسل
           </a>
-          {/* دکمه پیامک انبوه */}
           <div className="flex-1 md:flex-none">
             <BulkSmsButton count={filteredUsers.length} segmentName={segmentNames[segment]} />
           </div>

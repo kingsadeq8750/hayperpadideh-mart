@@ -14,20 +14,29 @@ export async function POST(request: Request) {
     
     if (!file) return NextResponse.json({ error: "فایلی یافت نشد" }, { status: 400 });
 
+    // تبدیل فایل به بافر
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
     // آپلود به کلادینری
     const result = await new Promise((resolve, reject) => {
-      cloudinary.uploader.upload_stream({ folder: "hayper-padideh" }, (error, result) => {
-        if (error) reject(error);
-        else resolve(result);
-      }).end(buffer);
+      const uploadStream = cloudinary.uploader.upload_stream(
+        { folder: "hayper-padideh", resource_type: "auto" }, 
+        (error, result) => {
+          if (error) {
+            console.error("Cloudinary Error:", error);
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        }
+      );
+      uploadStream.end(buffer);
     });
 
     return NextResponse.json({ url: (result as any).secure_url }, { status: 200 });
-  } catch (error) {
-    console.error("Upload Error:", error);
-    return NextResponse.json({ error: "خطا در آپلود عکس" }, { status: 500 });
+  } catch (error: any) {
+    console.error("API Upload Error:", error);
+    return NextResponse.json({ error: error.message || "خطا در آپلود" }, { status: 500 });
   }
 }

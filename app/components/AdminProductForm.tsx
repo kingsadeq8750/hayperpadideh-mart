@@ -24,14 +24,16 @@ export default function AdminProductForm() {
     try {
       const res = await fetch("/api/upload", { method: "POST", body: data });
       const json = await res.json();
+      
       if (res.ok) {
         setFormData({ ...formData, image: json.url });
         toast.success("عکس با موفقیت آپلود شد");
       } else {
-        toast.error("خطا در آپلود عکس");
+        // نمایش متن دقیق خطای سرور
+        toast.error(json.error || "خطا در آپلود عکس");
       }
     } catch (error) {
-      toast.error("خطای شبکه در آپلود");
+      toast.error("خطای شبکه در آپلود (حجم عکس زیاد است؟)");
     } finally {
       setUploading(false);
     }

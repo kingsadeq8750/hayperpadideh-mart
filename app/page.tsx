@@ -1,6 +1,7 @@
 import { prisma } from "../lib/prisma";
 import SearchBar from "./components/SearchBar";
 import Link from "next/link";
+import Image from "next/image";
 import { Apple, Beef, ShoppingBasket, Sparkles, ChevronLeft, Leaf, GlassWater, Droplets, CupSoda, Drumstick, Fish } from "lucide-react";
 
 export default async function Home({
@@ -32,35 +33,27 @@ export default async function Home({
     { label: "سبزی", value: "سبزی" },
   ];
 
-  // تابع هوشمند تشخیص آیکون
   const getCategoryIcon = (cat: string, name: string) => {
-    if (cat === "میوه") return <Apple size={56} className="text-emerald-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-    
-    // اگر دسته گوشت بود، بر اساس نام محصول آیکون را تغییر بده
+    if (cat === "میوه") return <Apple size={56} className="text-emerald-500 drop-shadow-md" strokeWidth={1.5} />;
     if (cat === "گوشت") {
-      if (name.includes("مرغ")) return <Drumstick size={56} className="text-orange-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-      if (name.includes("ماهی")) return <Fish size={56} className="text-blue-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-      return <Beef size={56} className="text-rose-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
+      if (name.includes("مرغ")) return <Drumstick size={56} className="text-orange-500 drop-shadow-md" strokeWidth={1.5} />;
+      if (name.includes("ماهی")) return <Fish size={56} className="text-blue-500 drop-shadow-md" strokeWidth={1.5} />;
+      return <Beef size={56} className="text-rose-500 drop-shadow-md" strokeWidth={1.5} />;
     }
-
-    if (cat === "سبزیجات" || cat === "سبزی") return <Leaf size={56} className="text-green-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-    if (cat === "ترشیجات") return <GlassWater size={56} className="text-amber-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-    if (cat === "عسل") return <Droplets size={56} className="text-yellow-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-    if (cat === "آبمیوه") return <CupSoda size={56} className="text-orange-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
-    
-    return <ShoppingBasket size={56} className="text-indigo-500 drop-shadow-md group-hover:scale-110 transition-transform duration-300" strokeWidth={1.5} />;
+    if (cat === "سبزیجات" || cat === "سبزی") return <Leaf size={56} className="text-green-500 drop-shadow-md" strokeWidth={1.5} />;
+    if (cat === "ترشیجات") return <GlassWater size={56} className="text-amber-500 drop-shadow-md" strokeWidth={1.5} />;
+    if (cat === "عسل") return <Droplets size={56} className="text-yellow-500 drop-shadow-md" strokeWidth={1.5} />;
+    if (cat === "آبمیوه") return <CupSoda size={56} className="text-orange-500 drop-shadow-md" strokeWidth={1.5} />;
+    return <ShoppingBasket size={56} className="text-indigo-500 drop-shadow-md" strokeWidth={1.5} />;
   };
 
-  // تابع هوشمند تشخیص رنگ پس‌زمینه
   const getCategoryBg = (cat: string, name: string) => {
     if (cat === "میوه") return "bg-gradient-to-br from-green-50 to-emerald-100/50";
-    
     if (cat === "گوشت") {
       if (name.includes("مرغ")) return "bg-gradient-to-br from-orange-50 to-amber-100/50";
       if (name.includes("ماهی")) return "bg-gradient-to-br from-blue-50 to-cyan-100/50";
       return "bg-gradient-to-br from-red-50 to-rose-100/50";
     }
-
     if (cat === "سبزیجات" || cat === "سبزی") return "bg-gradient-to-br from-green-50 to-lime-100/50";
     if (cat === "ترشیجات") return "bg-gradient-to-br from-amber-50 to-orange-100/50";
     if (cat === "عسل") return "bg-gradient-to-br from-yellow-50 to-amber-100/50";
@@ -130,10 +123,20 @@ export default async function Home({
                 key={product.id} 
                 className="bg-white rounded-2xl border border-slate-100 p-3 flex flex-col group hover:shadow-xl hover:shadow-slate-200/50 hover:-translate-y-1 transition-all duration-300"
               >
-                {/* استفاده از توابع هوشمند برای آیکون و رنگ */}
-                <div className={`h-36 md:h-48 rounded-xl flex items-center justify-center relative mb-3 overflow-hidden ${getCategoryBg(product.category, product.name)}`}>
-                  {getCategoryIcon(product.category, product.name)}
-                  <span className="absolute top-2 right-2 text-[10px] font-bold bg-white/80 backdrop-blur-md text-slate-700 px-2.5 py-1 rounded-full shadow-sm">
+                <div className={`h-36 md:h-48 rounded-xl flex items-center justify-center relative mb-3 overflow-hidden ${!product.image ? getCategoryBg(product.category, product.name) : 'bg-slate-100'}`}>
+                  
+                  {/* اگر عکس داشت، عکس را نشان بده. اگر نه، آیکون را */}
+                  {product.image ? (
+                    <img 
+                      src={product.image} 
+                      alt={product.name} 
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    />
+                  ) : (
+                    getCategoryIcon(product.category, product.name)
+                  )}
+
+                  <span className="absolute top-2 right-2 text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-700 px-2.5 py-1 rounded-full shadow-sm z-10">
                     {product.category || "سایر"}
                   </span>
                 </div>

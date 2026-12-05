@@ -1,6 +1,6 @@
 import { prisma } from "../../../lib/prisma";
 import Link from "next/link";
-import { ArrowRight, User, Mail, ShoppingBag, Search, Tag } from "lucide-react";
+import { ArrowRight, User, Mail, ShoppingBag, Search, Tag, Download } from "lucide-react";
 
 export default async function CustomersPage({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
   const params = await searchParams;
@@ -28,14 +28,27 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 mb-20" dir="rtl">
       
-      <div className="flex items-center gap-4 mb-8">
-        <Link href="/admin" className="bg-slate-100 p-2 rounded-xl text-slate-600 hover:bg-slate-200 transition-colors">
-          <ArrowRight size={20} />
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black text-slate-800">لیست مشتریان (CRM)</h1>
-          <p className="text-sm text-slate-500">مدیریت کاربران و سابقه خرید آن‌ها</p>
+      {/* هدر صفحه */}
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
+        <div className="flex items-center gap-4">
+          <Link href="/admin" className="bg-slate-100 p-2 rounded-xl text-slate-600 hover:bg-slate-200 transition-colors">
+            <ArrowRight size={20} />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-black text-slate-800">لیست مشتریان (CRM)</h1>
+            <p className="text-sm text-slate-500">مدیریت کاربران و سابقه خرید آن‌ها</p>
+          </div>
         </div>
+
+        {/* دکمه خروجی اکسل */}
+        <a 
+          href="/api/customers/export" 
+          download
+          className="bg-green-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-green-700 transition-colors flex items-center gap-2 shadow-lg shadow-green-200"
+        >
+          <Download size={18} />
+          دانلود لیست (Excel)
+        </a>
       </div>
 
       {/* نوار جستجو */}
@@ -76,7 +89,6 @@ export default async function CustomersPage({ searchParams }: { searchParams: Pr
                         <span className="flex items-center gap-1"><Mail size={12} /> {user.email}</span>
                       </div>
                       
-                      {/* نمایش برچسب‌ها در لیست */}
                       {user.tags && (
                         <div className="flex flex-wrap gap-1 mt-2">
                           {user.tags.split(',').map((tag, idx) => (

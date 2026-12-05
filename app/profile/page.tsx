@@ -3,12 +3,16 @@ import { prisma } from "../../lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "../components/LogoutButton";
-import { Package, User as UserIcon, MapPin, ShoppingBag, Settings } from "lucide-react";
+import { Package, User as UserIcon, MapPin, ShoppingBag, Settings, Truck } from "lucide-react";
 
 export default async function ProfilePage() {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  
+  if (!session?.user) {
+    redirect("/login");
+  }
 
+  // دریافت سفارشات کاربر به همراه کد رهگیری
   const orders = await prisma.order.findMany({
     where: { userId: session.user.id },
     orderBy: { createdAt: "desc" },
@@ -47,6 +51,7 @@ export default async function ProfilePage() {
           <Package className="text-blue-600" size={24} />
           تاریخچه سفارشات
         </h2>
+        <span className="bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-xs font-bold">{orders.length} سفارش</span>
       </div>
 
       {orders.length === 0 ? (
@@ -58,26 +63,39 @@ export default async function ProfilePage() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 gap-4">
           {orders.map((order) => (
             <div key={order.id} className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:shadow-md transition-shadow">
               <div className="flex justify-between items-center mb-3 pb-3 border-b border-slate-100">
                 <span className="text-xs text-slate-400 font-bold">
-                  {new Date(order.createdAt).toLocaleDateString("fa-IR")}
+                  {new Date(order.createdAt).toLocaleDateString("fa-IR")} - کد: {order.id}
                 </span>
                 <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  order.status.includes("پرداخت شده") ? "bg-green-100 text-green-700" : 
-                  order.status.includes("ارسال") ? "bg-blue-100 text-blue-700" : "bg-orange-100 text-orange-700"
+                  order.status.includes("پرداخت شده") || order.status.includes("تحویل") ? "bg-green-100 text-green-700" : 
+                  order.status.includes("ارسال") ? "bg-blue-100 text-blue-700" : 
+                  order.status.includes("لغو") ? "bg-red-100 text-red-700" : "bg-orange-100 text-orange-700"
                 }`}>
                   {order.status}
                 </span>
               </div>
+              
               <div className="flex justify-between items-end">
                 <div>
-                  <span className="text-xs text-slate-400 block mb-1">کد سفارش: {order.id}</span>
+                  <span className="text-xs text-slate-400 block mb-1">مبلغ کل:</span>
                   <span className="font-black text-lg text-slate-800">{order.total.toLocaleString("fa-IR")} <span className="text-xs font-medium text-slate-500">تومان</span></span>
                 </div>
-                <MapPin size={20} className="text-slate-300" />
+                
+                {/* نمایش کد رهگیری به کاربر */}
+                {order.trackingCode ? (
+                  <div className="text-left bg-blue-50 p-2 rounded-lg border border-blue-100">
+                    <span className="text-[10px] text-blue-600 block mb-1 flex items-center gap-1"><Truck size={12}/> کد رهگیری پستی:</span>
+                    <span className="font-bold text-sm text-blue-800 tracking-wider dir-ltr block">{order.trackingCode}</span>
+                  </div>
+                ) : (
+                  <div className="text-left">
+                    <span className="text-xs text-slate-400 flex items-center gap-1"><MapPin size={14}/> در حال پردازش</span>
+                  </div>
+                )}
               </div>
             </div>
           ))}

@@ -12,17 +12,27 @@ export default function RegisterPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
-    const res = await fetch("/api/register", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(formData),
-    });
+    
+    try {
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(formData),
+      });
 
-    if (res.ok) {
-      alert("ثبت‌نام موفق! حالا وارد شوید.");
-      router.push("/login");
-    } else {
-      alert("خطا در ثبت‌نام. شاید ایمیل تکراری باشد.");
+      // خواندن پاسخ سرور (چه موفق و چه ناموفق)
+      const data = await res.json();
+
+      if (res.ok) {
+        alert("ثبت‌نام موفق! حالا وارد شوید.");
+        router.push("/login");
+      } else {
+        // نمایش خطای دقیقی که از سمت سرور می‌آید
+        alert(`خطای سرور: ${data.error || "خطای ناشناخته"}`);
+        setLoading(false);
+      }
+    } catch (error) {
+      alert("خطای ارتباط با شبکه");
       setLoading(false);
     }
   };

@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
 import { v2 as cloudinary } from "cloudinary";
 
-// این خط به Next.js می‌گوید حتماً از محیط Node.js استفاده کند (برای Cloudinary الزامی است)
-export const runtime = 'nodejs';
+// خط export const runtime حذف شد تا با cacheComponents تداخل نداشته باشد
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -24,15 +23,17 @@ export async function POST(request: Request) {
       cloudinary.uploader.upload_stream(
         { folder: "hayper-padideh", resource_type: "auto" }, 
         (error, result) => {
-          if (error) reject(error);
-          else resolve(result);
+          if (error) {
+            return reject(new Error(error.message || "Cloudinary Error"));
+          }
+          resolve(result);
         }
       ).end(buffer);
     });
 
     return NextResponse.json({ url: (result as any).secure_url }, { status: 200 });
   } catch (error: any) {
-    console.error("API Upload Error:", error);
+    console.error("API Upload Error:", error.message);
     return NextResponse.json({ error: error.message || "خطا در آپلود" }, { status: 500 });
   }
 }

@@ -7,6 +7,11 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model Category {
+  id   Int    @id @default(autoincrement())
+  name String @unique
+}
+
 model Product {
   id          Int        @id @default(autoincrement())
   name        String
@@ -15,7 +20,7 @@ model Product {
   category    String
   image       String?
   stock       Int        @default(0)
-  isActive    Boolean    @default(true) // فیلد جدید برای وضعیت بود و نبود
+  isActive    Boolean    @default(true)
   createdAt   DateTime   @default(now())
   reviews     Review[]
   wishlists   Wishlist[]

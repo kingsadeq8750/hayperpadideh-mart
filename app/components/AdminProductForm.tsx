@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Image as ImageIcon, UploadCloud, Loader2 } from "lucide-react";
 import toast from "react-hot-toast";
@@ -9,9 +9,21 @@ export default function AdminProductForm() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [categories, setCategories] = useState<{id: number, name: string}[]>([]);
+  
   const [formData, setFormData] = useState({
-    name: "", description: "", price: "", category: "میوه", image: "", stock: "",
+    name: "", description: "", price: "", category: "", image: "", stock: "",
   });
+
+  // دریافت دسته‌ها از API
+  useEffect(() => {
+    fetch("/api/categories")
+      .then(res => res.json())
+      .then(data => {
+        setCategories(data);
+        if (data.length > 0) setFormData(prev => ({ ...prev, category: data[0].name }));
+      });
+  }, []);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -29,7 +41,6 @@ export default function AdminProductForm() {
         setFormData({ ...formData, image: json.url });
         toast.success("عکس با موفقیت آپلود شد");
       } else {
-        // نمایش متن دقیق خطای سرور
         toast.error(json.error || "خطا در آپلود عکس");
       }
     } catch (error) {
@@ -41,6 +52,8 @@ export default function AdminProductForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.category) return toast.error("لطفاً یک دسته‌بندی انتخاب کنید");
+    
     setLoading(true);
     try {
       const res = await fetch("/api/products", {
@@ -50,7 +63,7 @@ export default function AdminProductForm() {
       });
       if (res.ok) {
         toast.success("✅ محصول با موفقیت اضافه شد!");
-        setFormData({ name: "", description: "", price: "", category: "میوه", image: "", stock: "" });
+        setFormData({ name: "", description: "", price: "", category: categories[0]?.name || "", image: "", stock: "" });
         router.refresh();
       } else {
         toast.error("❌ خطا در ثبت محصول");
@@ -64,17 +77,29 @@ export default function AdminProductForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 bg-white p-6 rounded-2xl shadow-sm border border-slate-100">
-      <h2 className="text-lg font-bold text-slate-800 mb-4">افزودن محصول جدید</h2>
-      <div>
-        <label className="block text-sm font-bold text-slate-700 mb-1">نام محصول</label>
-        <input required type="text" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20" 
-          value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="مثلاً: سیب سبز" />
+      <h2 className="text-lg font-bold text-slate-800 mb-4">مشخصات محصول</h2>
+      
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-1">نام محصول</label>
+          <input required type="text" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20" 
+            value={formData.name} onChange={(e) => setFormData({...formData, name: e.target.value})} placeholder="مثلاً: سیب سبز" />
+        </div>
+        <div>
+          <label className="block text-sm font-bold text-slate-700 mb-1">دسته‌بندی</label>
+          <select required className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20"
+            value={formData.category} onChange={(e) => setFormData({...formData, category: e.target.value})}>
+            {categories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
+          </select>
+        </div>
       </div>
+
       <div>
         <label className="block text-sm font-bold text-slate-700 mb-1">توضیحات</label>
         <textarea required className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20 resize-none" rows={2}
           value={formData.description} onChange={(e) => setFormData({...formData, description: e.target.value})} placeholder="توضیحات کوتاه..." />
       </div>
+      
       <div className="grid grid-cols-2 gap-4">
         <div>
           <label className="block text-sm font-bold text-slate-700 mb-1">قیمت (تومان)</label>
@@ -82,22 +107,10 @@ export default function AdminProductForm() {
             value={formData.price} onChange={(e) => setFormData({...formData, price: e.target.value})} placeholder="50000" />
         </div>
         <div>
-          <label className="block text-sm font-bold text-slate-700 mb-1">موجودی</label>
+          <label className="block text-sm font-bold text-slate-700 mb-1">موجودی اولیه</label>
           <input required type="number" className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20" 
             value={formData.stock} onChange={(e) => setFormData({...formData, stock: e.target.value})} placeholder="100" />
         </div>
-      </div>
-      <div>
-        <label className="block text-sm font-bold text-slate-700 mb-1">دسته‌بندی</label>
-        <select className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 focus:ring-2 focus:ring-blue-500/20"
-          value={formData.category} onChange={(e) => setFormData({...formData, category: e.target.value})}>
-          <option value="میوه">میوه</option>
-          <option value="گوشت">گوشت</option>
-          <option value="سبزیجات">سبزیجات</option>
-          <option value="ترشیجات">ترشیجات</option>
-          <option value="عسل">عسل</option>
-          <option value="آبمیوه">آبمیوه</option>
-        </select>
       </div>
 
       {/* بخش آپلود عکس */}
@@ -119,8 +132,8 @@ export default function AdminProductForm() {
           value={formData.image} onChange={(e) => setFormData({...formData, image: e.target.value})} placeholder="یا لینک عکس را اینجا وارد کنید..." />
       </div>
 
-      <button disabled={loading || uploading} type="submit" className="w-full bg-blue-600 text-white py-3 rounded-xl hover:bg-blue-700 shadow-lg shadow-blue-200 transition-all font-bold mt-4 disabled:bg-slate-400">
-        {loading ? "در حال ذخیره..." : "ثبت محصول جدید"}
+      <button disabled={loading || uploading} type="submit" className="w-full bg-pink-600 text-white py-4 rounded-xl hover:bg-pink-700 shadow-lg shadow-pink-200 transition-all font-bold mt-4 disabled:bg-slate-400 text-lg">
+        {loading ? "در حال ذخیره..." : "ثبت نهایی محصول"}
       </button>
     </form>
   );

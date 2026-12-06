@@ -4,7 +4,8 @@ import { prisma } from "./lib/prisma"
 import bcrypt from "bcryptjs"
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  secret: process.env.AUTH_SECRET, // اضافه کردن صریح کلید امنیتی
+  secret: process.env.AUTH_SECRET,
+  trustHost: true, // این خط به لینک Codespaces اعتماد می‌کند
   providers: [
     Credentials({
       name: "credentials",
@@ -14,37 +15,23 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       },
       async authorize(credentials) {
         if (!credentials?.email || !credentials?.password) return null;
-
-        const user = await prisma.user.findUnique({
-          where: { email: credentials.email as string }
-        });
-
+        const user = await prisma.user.findUnique({ where: { email: credentials.email as string } });
         if (!user || !user.password) return null;
-
         const isValid = await bcrypt.compare(credentials.password as string, user.password);
         if (!isValid) return null;
-
         return user;
       }
     })
   ],
-  pages: {
-    signIn: "/login",
-  },
+  pages: { signIn: "/login" },
   session: { strategy: "jwt" },
   callbacks: {
     async jwt({ token, user }) {
-      if (user) {
-        token.role = user.role;
-        token.id = user.id;
-      }
+      if (user) { token.role = user.role; token.id = user.id; }
       return token;
     },
     async session({ session, token }) {
-      if (session.user) {
-        session.user.id = token.id as string;
-        session.user.role = token.role as string;
-      }
+      if (session.user) { session.user.id = token.id as string; session.user.role = token.role as string; }
       return session;
     }
   }

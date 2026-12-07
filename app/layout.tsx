@@ -7,7 +7,7 @@ import BottomNav from "./components/BottomNav";
 import { SessionProvider } from "next-auth/react";
 import RegisterSW from "./components/RegisterSW";
 import PwaInstallPrompt from "./components/PwaInstallPrompt";
-import { Toaster } from "react-hot-toast"; // اضافه شد
+import { Toaster } from "react-hot-toast";
 
 export const instant = false;
 
@@ -27,7 +27,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fa" dir="rtl">
-      <body className="antialiased bg-gray-50 pb-16 md:pb-0">
+      <body className="antialiased bg-gray-50 pb-16 md:pb-0 font-sans">
         <Toaster position="top-center" toastOptions={{ style: { fontFamily: 'Vazirmatn', borderRadius: '12px' } }} />
         <RegisterSW />
         <SessionProvider>

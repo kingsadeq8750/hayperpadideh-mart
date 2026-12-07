@@ -5,9 +5,9 @@ import AdminBottomNav from "../components/AdminBottomNav";
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const session = await auth();
 
-  // اگر کاربر لاگین نبود یا نقش ادمین نداشت، پرتاب به صفحه اصلی
-  if (!session?.user || session.user.role !== "ADMIN") {
-    redirect("/");
+  // اجازه ورود به ادمین و کارمند
+  if (!session?.user || !["ADMIN", "STAFF"].includes(session.user.role)) {
+    redirect("/login");
   }
 
   return (

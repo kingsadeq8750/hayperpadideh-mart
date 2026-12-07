@@ -1,7 +1,6 @@
 import { prisma } from "../lib/prisma";
 import SearchBar from "./components/SearchBar";
 import Link from "next/link";
-import Image from "next/image";
 import { Apple, Beef, ShoppingBasket, Sparkles, ChevronLeft, Leaf, GlassWater, Droplets, CupSoda, Drumstick, Fish } from "lucide-react";
 
 export default async function Home({
@@ -65,6 +64,7 @@ export default async function Home({
     <main className="min-h-screen bg-slate-50 pb-20" dir="rtl">
       <div className="max-w-6xl mx-auto px-4 pt-6">
         
+        {/* بنر آبی بالای سایت */}
         <div className="bg-gradient-to-l from-blue-600 to-indigo-700 rounded-2xl p-6 md:p-8 text-white mb-8 shadow-lg shadow-blue-200 relative overflow-hidden">
           <div className="relative z-10 md:w-2/3">
             <span className="inline-flex items-center gap-1 bg-white/20 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-medium mb-3">
@@ -81,23 +81,15 @@ export default async function Home({
 
         <div className="mb-8">
           <SearchBar />
-          
           <div className="flex justify-start md:justify-center gap-3 mb-6 overflow-x-auto pb-2 scrollbar-hide">
             {categories.map((cat) => {
               const isActive = category === cat.value;
               const url = cat.value ? `/?category=${cat.value}` : "/";
               return (
-                <Link
-                  key={cat.label}
-                  href={url}
+                <Link key={cat.label} href={url}
                   className={`px-5 py-2.5 rounded-xl text-sm font-bold transition-all duration-200 border-2 whitespace-nowrap ${
-                    isActive
-                      ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-200"
-                      : "bg-white text-slate-600 border-transparent hover:border-blue-100 hover:bg-blue-50"
-                  }`}
-                >
-                  {cat.label}
-                </Link>
+                    isActive ? "bg-blue-600 text-white border-blue-600 shadow-md shadow-blue-200" : "bg-white text-slate-600 border-transparent hover:border-blue-100 hover:bg-blue-50"
+                  }`}>{cat.label}</Link>
               );
             })}
           </div>
@@ -114,46 +106,20 @@ export default async function Home({
             <div className="col-span-full text-center py-16 text-slate-500 bg-white rounded-2xl border border-slate-100">
               <ShoppingBasket size={56} className="mx-auto mb-4 text-slate-300" />
               <p className="text-lg font-bold text-slate-700">محصولی یافت نشد!</p>
-              <p className="text-sm mt-1">لطفاً عبارت دیگری را جستجو کنید.</p>
             </div>
           ) : (
             products.map((product) => (
-              <Link 
-                href={`/products/${product.id}`} 
-                key={product.id} 
-                className="bg-white rounded-2xl border border-slate-100 p-3 flex flex-col group hover:shadow-xl hover:shadow-slate-200/50 hover:-translate-y-1 transition-all duration-300"
-              >
+              <Link href={`/products/${product.id}`} key={product.id} className="bg-white rounded-2xl border border-slate-100 p-3 flex flex-col group hover:shadow-xl hover:shadow-slate-200/50 hover:-translate-y-1 transition-all duration-300">
                 <div className={`h-36 md:h-48 rounded-xl flex items-center justify-center relative mb-3 overflow-hidden ${!product.image ? getCategoryBg(product.category, product.name) : 'bg-slate-100'}`}>
-                  
-                  {/* اگر عکس داشت، عکس را نشان بده. اگر نه، آیکون را */}
-                  {product.image ? (
-                    <img 
-                      src={product.image} 
-                      alt={product.name} 
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
-                    />
-                  ) : (
-                    getCategoryIcon(product.category, product.name)
-                  )}
-
-                  <span className="absolute top-2 right-2 text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-700 px-2.5 py-1 rounded-full shadow-sm z-10">
-                    {product.category || "سایر"}
-                  </span>
+                  {product.image ? <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" /> : getCategoryIcon(product.category, product.name)}
+                  <span className="absolute top-2 right-2 text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-700 px-2.5 py-1 rounded-full shadow-sm z-10">{product.category || "سایر"}</span>
                 </div>
-                
                 <div className="flex-grow flex flex-col px-1">
                   <h3 className="text-sm md:text-base font-bold text-slate-800 mb-1 line-clamp-1 group-hover:text-blue-600 transition-colors">{product.name}</h3>
-                  <p className="text-[11px] md:text-xs text-slate-500 mb-3 line-clamp-2 flex-grow leading-relaxed">
-                    {product.description}
-                  </p>
-                  
+                  <p className="text-[11px] md:text-xs text-slate-500 mb-3 line-clamp-2 flex-grow leading-relaxed">{product.description}</p>
                   <div className="flex items-center justify-between mt-auto pt-3 border-t border-slate-100">
-                    <span className="text-sm md:text-lg font-black text-slate-800">
-                      {product.price.toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-slate-500">تومان</span>
-                    </span>
-                    <div className="bg-blue-50 text-blue-600 p-1.5 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors">
-                      <ChevronLeft size={16} />
-                    </div>
+                    <span className="text-sm md:text-lg font-black text-slate-800">{product.price.toLocaleString("fa-IR")} <span className="text-[10px] font-medium text-slate-500">تومان</span></span>
+                    <div className="bg-blue-50 text-blue-600 p-1.5 rounded-lg group-hover:bg-blue-600 group-hover:text-white transition-colors"><ChevronLeft size={16} /></div>
                   </div>
                 </div>
               </Link>

@@ -1,7 +1,7 @@
 import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
-import { Package, ShoppingCart, Users, DollarSign } from "lucide-react";
+import { Package, ShoppingCart, Users, DollarSign, Shield } from "lucide-react";
 import { auth } from "../../auth";
 import { redirect } from "next/navigation";
 
@@ -9,7 +9,6 @@ export default async function AdminDashboard() {
   const session = await auth();
   if (!session?.user) redirect("/login");
   
-  // اگر کارمند بود، به صفحه سفارشات برود
   if (session.user.role === "STAFF") redirect("/admin/orders");
 
   const totalProducts = await prisma.product.count();
@@ -41,8 +40,9 @@ export default async function AdminDashboard() {
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 mb-20" dir="rtl">
       <h1 className="text-2xl font-black text-slate-800 mb-8">داشبورد مدیریت</h1>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
-        <Link href="/admin/products" className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100">
+      
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+        <Link href="/admin/products" className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:border-blue-300 transition-colors">
           <span className="text-slate-500 text-sm font-medium block mb-2">کل محصولات</span>
           <span className="text-2xl font-black text-slate-800">{totalProducts}</span>
         </Link>
@@ -59,6 +59,16 @@ export default async function AdminDashboard() {
           <span className="text-lg font-black text-slate-800">{totalSales.toLocaleString("fa-IR")} ت</span>
         </div>
       </div>
+
+      {/* دکمه مدیریت کاربران */}
+      <Link href="/admin/users" className="flex items-center gap-3 bg-indigo-600 text-white p-4 rounded-2xl shadow-lg shadow-indigo-200 mb-8 hover:bg-indigo-700 transition-colors">
+        <Shield size={24} />
+        <div>
+          <h2 className="font-bold text-lg">مدیریت کاربران و کارمندان</h2>
+          <p className="text-indigo-100 text-xs mt-1">تعیین سطح دسترسی (مشتری، کارمند، مدیر)</p>
+        </div>
+      </Link>
+
       <AdminSalesChart data={chartData} />
     </div>
   );

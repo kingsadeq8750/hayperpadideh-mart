@@ -3,7 +3,7 @@ import { prisma } from "../../lib/prisma";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "../components/LogoutButton";
-import { Package, User as UserIcon, MapPin, ShoppingBag, Settings, Truck, Heart, CreditCard, ChevronLeft, Apple, Beef, ShoppingBasket } from "lucide-react";
+import { Package, User as UserIcon, MapPin, ShoppingBag, Settings, Truck, Heart, ChevronLeft, Apple, Beef, ShoppingBasket } from "lucide-react";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await auth();
@@ -12,21 +12,16 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
   const params = await searchParams;
   const activeTab = params.tab || "orders"; // orders | wishlist
 
-  // دریافت اطلاعات کاربر به همراه سفارشات و علاقه‌مندی‌ها
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: {
       orders: { orderBy: { createdAt: "desc" } },
-      wishlists: { 
-        include: { product: true },
-        orderBy: { id: "desc" }
-      }
+      wishlists: { include: { product: true }, orderBy: { id: "desc" } }
     }
   });
 
   if (!user) redirect("/login");
 
-  // محاسبه آمار
   const totalSpent = user.orders
     .filter(o => o.status.includes("پرداخت شده") || o.status.includes("تحویل"))
     .reduce((sum, order) => sum + order.total, 0);
@@ -53,39 +48,45 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
         </div>
 
         {/* آمار کاربر */}
-        <div className="flex gap-4 relative z-10 w-full md:w-auto justify-between md:justify-end">
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-xl text-center flex-1 md:flex-none">
-            <span className="block text-xs text-blue-100 mb-1">مجموع خرید</span>
-            <span className="font-bold text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>
+        <div className="flex gap-3 relative z-10 w-full md:w-auto justify-between md:justify-end">
+          <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
+            <span className="block text-[10px] md:text-xs text-blue-100 mb-1">مجموع خرید</span>
+            <span className="font-bold text-sm md:text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>
           </div>
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-xl text-center flex-1 md:flex-none">
-            <span className="block text-xs text-blue-100 mb-1">سفارشات</span>
-            <span className="font-bold text-lg">{orderCount}</span>
+          <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
+            <span className="block text-[10px] md:text-xs text-blue-100 mb-1">سفارشات</span>
+            <span className="font-bold text-sm md:text-lg">{orderCount}</span>
           </div>
-          <div className="bg-white/10 backdrop-blur-md px-4 py-3 rounded-xl text-center flex-1 md:flex-none">
-            <span className="block text-xs text-blue-100 mb-1">علاقه‌مندی</span>
-            <span className="font-bold text-lg">{user.wishlists.length}</span>
+          <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
+            <span className="block text-[10px] md:text-xs text-blue-100 mb-1">علاقه‌مندی</span>
+            <span className="font-bold text-sm md:text-lg">{user.wishlists.length}</span>
           </div>
         </div>
       </div>
 
-      <div className="flex justify-between items-center mb-6">
-        <div className="flex gap-2 bg-slate-100 p-1 rounded-xl">
-          <Link href="/profile?tab=orders" className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'orders' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}>
+      {/* تب‌ها و دکمه‌های عملیات (چیدمان جدید موبایل) */}
+      <div className="flex flex-col gap-4 mb-6">
+        
+        {/* تب‌ها */}
+        <div className="flex w-full bg-slate-100 p-1.5 rounded-2xl">
+          <Link href="/profile?tab=orders" className={`flex-1 text-center py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'orders' ? 'bg-white shadow-sm text-blue-600' : 'text-slate-500 hover:text-slate-700'}`}>
             سفارشات من
           </Link>
-          <Link href="/profile?tab=wishlist" className={`px-6 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'wishlist' ? 'bg-white shadow-sm text-red-500' : 'text-slate-500 hover:text-slate-700'}`}>
+          <Link href="/profile?tab=wishlist" className={`flex-1 text-center py-2.5 rounded-xl text-sm font-bold transition-all ${activeTab === 'wishlist' ? 'bg-white shadow-sm text-red-500' : 'text-slate-500 hover:text-slate-700'}`}>
             علاقه‌مندی‌ها
           </Link>
         </div>
         
-        <div className="flex gap-2">
+        {/* دکمه‌های پنل و خروج */}
+        <div className="flex gap-3">
           {user.role === "ADMIN" && (
-            <Link href="/admin" className="bg-slate-800 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-slate-900 transition-colors flex items-center gap-2">
-              <Settings size={16} /> پنل مدیریت
+            <Link href="/admin" className="flex-1 bg-slate-800 text-white px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+              <Settings size={18} /> پنل مدیریت
             </Link>
           )}
-          <LogoutButton />
+          <div className={user.role === "ADMIN" ? "flex-1" : "w-full"}>
+            <LogoutButton />
+          </div>
         </div>
       </div>
 

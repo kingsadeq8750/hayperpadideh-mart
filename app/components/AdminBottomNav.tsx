@@ -7,26 +7,27 @@ import { useSession } from "next-auth/react";
 export default function AdminBottomNav() {
   const pathname = usePathname();
   const { data: session } = useSession();
+  
+  // چک کردن نقش کاربر
   const isAdmin = session?.user?.role === "ADMIN";
 
-  let navItems = [];
+  // منوی ادمین (دسترسی کامل)
+  const adminItems = [
+    { name: "داشبورد", href: "/admin", icon: LayoutDashboard },
+    { name: "گزارش", href: "/admin/reports", icon: BarChart3 },
+    { name: "محصولات", href: "/admin/products", icon: Package },
+    { name: "سفارشات", href: "/admin/orders", icon: ShoppingBag },
+    { name: "مشتریان", href: "/admin/customers", icon: Users },
+  ];
 
-  if (isAdmin) {
-    navItems = [
-      { name: "داشبورد", href: "/admin", icon: LayoutDashboard },
-      { name: "گزارش", href: "/admin/reports", icon: BarChart3 },
-      { name: "محصولات", href: "/admin/products", icon: Package },
-      { name: "سفارشات", href: "/admin/orders", icon: ShoppingBag },
-      { name: "مشتریان", href: "/admin/customers", icon: Users },
-    ];
-  } else {
-    // منوی کارمند (فقط محصولات و سفارشات)
-    navItems = [
-      { name: "محصولات", href: "/admin/products", icon: Package },
-      { name: "سفارشات", href: "/admin/orders", icon: ShoppingBag },
-      { name: "سایت", href: "/", icon: Home },
-    ];
-  }
+  // منوی کارمند (فقط محصولات و سفارشات)
+  const staffItems = [
+    { name: "محصولات", href: "/admin/products", icon: Package },
+    { name: "سفارشات", href: "/admin/orders", icon: ShoppingBag },
+    { name: "سایت", href: "/", icon: Home },
+  ];
+
+  const navItems = isAdmin ? adminItems : staffItems;
 
   return (
     <div className="fixed bottom-0 left-0 right-0 bg-slate-900 text-white shadow-[0_-5px_20px_rgba(0,0,0,0.1)] md:hidden z-50 rounded-t-2xl">

@@ -5,7 +5,6 @@ import { MapContainer, TileLayer, Marker, useMapEvents } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 
-// رفع مشکل نمایش آیکون پیش‌فرض Leaflet در Next.js
 const customIcon = new L.Icon({
   iconUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png",
   iconRetinaUrl: "https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png",
@@ -40,15 +39,8 @@ export default function MapPicker({ onSelect }: { onSelect: (lat: number, lng: n
 
   return (
     <div className="h-64 rounded-xl overflow-hidden border border-slate-200 z-0 relative">
-      <MapContainer 
-        center={[35.6892, 51.3890]} // مختصات پیش‌فرض: تهران
-        zoom={12} 
-        style={{ height: "100%", width: "100%" }}
-      >
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+      <MapContainer center={[35.6892, 51.3890]} zoom={12} style={{ height: "100%", width: "100%" }}>
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
         <LocationMarker onSelect={onSelect} />
       </MapContainer>
       <div className="absolute top-2 right-2 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-lg text-xs font-bold text-slate-700 shadow-sm z-[400]">

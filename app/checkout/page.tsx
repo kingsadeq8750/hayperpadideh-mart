@@ -11,7 +11,7 @@ const MapPicker = dynamic(() => import("../components/MapPicker"), { ssr: false 
 
 export default function CheckoutPage() {
   const { cart, total, clearCart } = useCart();
-  const { data: session } = useSession();
+  const session = useSession()?.data;
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({ customerName: "", phone: "", address: "" });

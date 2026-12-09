@@ -42,7 +42,7 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
 
   return (
     <div className="space-y-3">
-      {isTehran && currentStatus === "در حال آماده‌سازی" && (
+      {isTehran && currentStatus !== "جدید" && currentStatus !== "لغو شده" && currentStatus !== "تحویل داده شده" && (
         <button onClick={handleRequestCourier} disabled={loading} className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 shadow-lg shadow-indigo-200">
           <Bike size={20} /> درخواست پیک با الوپیک
         </button>

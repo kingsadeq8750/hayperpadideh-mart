@@ -42,6 +42,8 @@ model Order {
   userId         String?
   user           User?    @relation(fields: [userId], references: [id])
   createdAt      DateTime @default(now())
+customerNotes   String?  
+preparationTime String?  
 }
 
 model User {

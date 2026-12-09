@@ -8,7 +8,12 @@ import toast from "react-hot-toast";
 export default function OrderDetailActions({ orderId, currentStatus, address }: { orderId: number, currentStatus: string, address: string }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  
+  // چک کردن اینکه آیا آدرس تهرانه یا نه
   const isTehran = address.includes("تهران");
+  
+  // شرط نمایش دکمه پیک: تهران باشد و سفارش جدید یا لغو شده یا تحویل داده شده نباشد
+  const showCourierBtn = isTehran && currentStatus !== "جدید" && currentStatus !== "لغو شده" && currentStatus !== "تحویل داده شده";
 
   const updateStatus = async (newStatus: string, prepTime?: string) => {
     setLoading(true);
@@ -41,8 +46,8 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
   };
 
   return (
-    <div className="space-y-3">
-      {isTehran && currentStatus !== "جدید" && currentStatus !== "لغو شده" && currentStatus !== "تحویل داده شده" && (
+    <div className="space-y-3 mt-4">
+      {showCourierBtn && (
         <button onClick={handleRequestCourier} disabled={loading} className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 shadow-lg shadow-indigo-200">
           <Bike size={20} /> درخواست پیک با الوپیک
         </button>

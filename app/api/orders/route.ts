@@ -8,14 +8,18 @@ export async function POST(request: Request) {
 
     const newOrder = await prisma.order.create({
       data: { 
-        customerName, phone, address, total: Number(total), items, 
+        customerName, 
+        phone, 
+        address, 
+        total: Number(total), 
+        items, 
         userId: userId || null,
         lat: lat ? Number(lat) : null,
         lng: lng ? Number(lng) : null,
         discountAmount: discountAmount ? Number(discountAmount) : 0,
         couponCode: couponCode || null,
-        customerNotes: customerNotes || null
-status: "جدید",
+        customerNotes: customerNotes || null,
+        status: "جدید", // این خط باعث می‌شود سفارش اول در تب جدید بیاید
       },
     });
 

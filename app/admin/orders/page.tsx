@@ -5,14 +5,11 @@ import OrderNotifier from "../../components/OrderNotifier";
 
 export default async function AdminOrdersPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const params = await searchParams;
-  const tab = params.tab || "new"; // new | reviewed
+  const tab = params.tab || "new"; 
 
   const whereClause: any = {};
-  if (tab === "new") {
-    whereClause.status = "جدید";
-  } else {
-    whereClause.status = { not: "جدید" };
-  }
+  if (tab === "new") whereClause.status = "جدید";
+  else whereClause.status = { not: "جدید" };
 
   const orders = await prisma.order.findMany({
     where: whereClause,
@@ -32,43 +29,43 @@ export default async function AdminOrdersPage({ searchParams }: { searchParams: 
         </div>
       </div>
 
-      <div className="flex w-full bg-slate-100 p-1.5 rounded-2xl mb-6">
-        <Link href="/admin/orders?tab=new" className={`flex-1 text-center py-2.5 rounded-xl text-sm font-bold transition-all ${tab === 'new' ? 'bg-white shadow-sm text-pink-600' : 'text-slate-500'}`}>
+      <div className="flex w-full bg-slate-200 p-1.5 rounded-2xl mb-6 shadow-inner">
+        <Link href="/admin/orders?tab=new" className={`flex-1 text-center py-3 rounded-xl text-sm font-bold transition-all duration-300 ${tab === 'new' ? 'bg-white shadow-md text-pink-600 scale-[1.02]' : 'text-slate-500 hover:text-slate-700'}`}>
           سفارشات جدید
         </Link>
-        <Link href="/admin/orders?tab=reviewed" className={`flex-1 text-center py-2.5 rounded-xl text-sm font-bold transition-all ${tab === 'reviewed' ? 'bg-white shadow-sm text-green-600' : 'text-slate-500'}`}>
+        <Link href="/admin/orders?tab=reviewed" className={`flex-1 text-center py-3 rounded-xl text-sm font-bold transition-all duration-300 ${tab === 'reviewed' ? 'bg-white shadow-md text-green-600 scale-[1.02]' : 'text-slate-500 hover:text-slate-700'}`}>
           بررسی شده
         </Link>
       </div>
 
       {orders.length === 0 ? (
-        <div className="text-center p-12 bg-white rounded-2xl border border-slate-100 text-slate-500 flex flex-col items-center">
-          <PackageCheck size={48} className="text-slate-200 mb-3" />
-          <p className="font-bold">هیچ سفارشی در این بخش وجود ندارد.</p>
+        <div className="text-center p-12 bg-white rounded-3xl border border-slate-100 text-slate-500 flex flex-col items-center shadow-sm">
+          <PackageCheck size={56} className="text-slate-200 mb-4" />
+          <p className="font-bold text-lg">هیچ سفارشی در این بخش وجود ندارد.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-4">
           {orders.map((order) => (
             <Link 
               href={`/admin/orders/${order.id}`} 
               key={order.id} 
-              className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center hover:bg-slate-50 hover:border-blue-100 transition-all"
+              className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 flex justify-between items-center hover:shadow-md hover:border-blue-200 transition-all group"
             >
               <div>
-                <h2 className="font-bold text-slate-800 flex items-center gap-2">
+                <h2 className="font-bold text-slate-800 text-lg flex items-center gap-2 group-hover:text-blue-600 transition-colors">
                   {order.customerName}
                   <span className="text-[10px] font-normal bg-slate-100 text-slate-500 px-2 py-0.5 rounded-full">#{order.id}</span>
                 </h2>
-                <p className="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                  <MapPin size={12}/> {order.address.substring(0, 35)}...
+                <p className="text-sm text-slate-500 mt-2 flex items-center gap-1">
+                  <MapPin size={14} className="text-slate-400"/> {order.address.substring(0, 40)}...
                 </p>
-                <div className="flex gap-3 mt-2 text-[10px] text-slate-400 font-bold">
-                  <span className="flex items-center gap-1"><Clock size={12}/> {new Date(order.createdAt).toLocaleTimeString("fa-IR", {hour: '2-digit', minute:'2-digit'})}</span>
-                  <span className="text-green-600">{order.total.toLocaleString("fa-IR")} تومان</span>
+                <div className="flex gap-4 mt-3 text-xs text-slate-400 font-bold">
+                  <span className="flex items-center gap-1"><Clock size={14}/> {new Date(order.createdAt).toLocaleTimeString("fa-IR", {hour: '2-digit', minute:'2-digit'})}</span>
+                  <span className="text-green-600 bg-green-50 px-2 py-0.5 rounded-md">{order.total.toLocaleString("fa-IR")} تومان</span>
                 </div>
               </div>
-              <div className="bg-slate-50 p-2 rounded-xl text-slate-400">
-                <ChevronLeft size={20} />
+              <div className="bg-slate-50 p-2.5 rounded-full text-slate-400 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                <ChevronLeft size={24} />
               </div>
             </Link>
           ))}

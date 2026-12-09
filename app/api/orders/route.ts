@@ -15,6 +15,7 @@ export async function POST(request: Request) {
         discountAmount: discountAmount ? Number(discountAmount) : 0,
         couponCode: couponCode || null,
         customerNotes: customerNotes || null
+status: "جدید",
       },
     });
 

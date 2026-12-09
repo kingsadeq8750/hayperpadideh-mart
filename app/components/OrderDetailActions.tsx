@@ -9,22 +9,29 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [showTimeModal, setShowTimeModal] = useState(false);
-  const [prepTime, setPrepTime] = useState(30); // زمان پیش‌فرض ۳۰ دقیقه
+  const [prepTime, setPrepTime] = useState(30); 
   
   const isTehran = address.includes("تهران");
   const showCourierBtn = isTehran && currentStatus !== "جدید" && currentStatus !== "لغو شده" && currentStatus !== "تحویل داده شده";
 
   const updateStatus = async (newStatus: string, time?: string) => {
     setLoading(true);
-    await fetch(`/api/orders/${orderId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ status: newStatus, preparationTime: time }),
-    });
-    toast.success("سفارش تایید شد و به بخش بررسی شده رفت.");
-    router.push("/admin/orders?tab=reviewed"); // هدایت به تب بررسی شده
-    router.refresh();
-    setLoading(false);
+    try {
+      await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus, preparationTime: time }),
+      });
+      
+      toast.success(newStatus === "لغو شده" ? "سفارش لغو شد." : "سفارش تایید شد و منتقل شد.");
+      
+      // این خط باعث می‌شود صفحه کاملاً رفرش شود و سفارش حتماً از تب جدید حذف و به بررسی شده برود
+      window.location.href = "/admin/orders?tab=reviewed";
+      
+    } catch (error) {
+      toast.error("خطا در تغییر وضعیت");
+      setLoading(false);
+    }
   };
 
   const handleConfirm = () => {
@@ -47,7 +54,6 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
 
   return (
     <div className="space-y-3 mt-4">
-      {/* دکمه‌های سفارش جدید */}
       {currentStatus === "جدید" && (
         <div className="flex gap-3">
           <button onClick={() => setShowTimeModal(true)} disabled={loading} className="flex-1 bg-green-600 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 shadow-lg shadow-green-200">
@@ -59,14 +65,12 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
         </div>
       )}
 
-      {/* دکمه پیک */}
       {showCourierBtn && (
         <button onClick={handleRequestCourier} disabled={loading} className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 shadow-lg shadow-indigo-200 mt-4">
           <Bike size={22} /> درخواست پیک با الوپیک
         </button>
       )}
 
-      {/* مدال انتخاب زمان (جذاب) */}
       {showTimeModal && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl">

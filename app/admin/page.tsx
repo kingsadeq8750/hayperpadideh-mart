@@ -1,3 +1,4 @@
+import AdminInstallButton from "../components/AdminInstallButton";
 import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
@@ -39,7 +40,10 @@ export default async function AdminDashboard() {
 
   return (
     <div className="max-w-5xl mx-auto p-4 md:p-8 mb-20" dir="rtl">
-      <h1 className="text-2xl font-black text-slate-800 mb-8">داشبورد مدیریت</h1>
+      <div className="flex justify-between items-center mb-8">
+  <h1 className="text-2xl font-black text-slate-800">داشبورد مدیریت</h1>
+  <AdminInstallButton />
+</div>
       
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
         <Link href="/admin/products" className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:border-blue-300 transition-colors">

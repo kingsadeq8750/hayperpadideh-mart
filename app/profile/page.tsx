@@ -79,6 +79,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           {user.role === "ADMIN" && (
             <Link href="/admin" className="flex-1 bg-slate-800 text-white px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
               <Settings size={18} /> پنل مدیریت
+<Link href="/profile/tickets" className="flex-1 bg-white border border-slate-200 text-slate-700 px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+  <MessageSquare size={18} /> پشتیبانی
+</Link>
             </Link>
           )}
           <div className={user.role === "ADMIN" ? "flex-1" : "w-full"}>

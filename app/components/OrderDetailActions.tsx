@@ -23,16 +23,17 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
         body: JSON.stringify({ status: newStatus, preparationTime: time }),
       });
       
+      const data = await res.json();
+
       if (res.ok) {
         toast.success(newStatus === "لغو شده" ? "سفارش لغو شد." : "سفارش تایید شد.");
-        // استفاده از router.push برای انتقال قطعی در Next.js
         router.push("/admin/orders?tab=reviewed");
         router.refresh();
       } else {
-        toast.error("خطا در تغییر وضعیت");
+        toast.error(`خطا: ${data.error}`);
       }
-    } catch (error) {
-      toast.error("خطا در شبکه");
+    } catch (error: any) {
+      toast.error("خطای شبکه یا سرور");
     } finally {
       setLoading(false);
     }

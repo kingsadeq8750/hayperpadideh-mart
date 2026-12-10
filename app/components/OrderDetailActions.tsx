@@ -17,19 +17,23 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
   const updateStatus = async (newStatus: string, time?: string) => {
     setLoading(true);
     try {
-      await fetch(`/api/orders/${orderId}`, {
+      const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status: newStatus, preparationTime: time }),
       });
       
-      toast.success(newStatus === "لغو شده" ? "سفارش لغو شد." : "سفارش تایید شد و منتقل شد.");
-      
-      // این خط باعث می‌شود صفحه کاملاً رفرش شود و سفارش حتماً از تب جدید حذف و به بررسی شده برود
-      window.location.href = "/admin/orders?tab=reviewed";
-      
+      if (res.ok) {
+        toast.success(newStatus === "لغو شده" ? "سفارش لغو شد." : "سفارش تایید شد.");
+        // استفاده از router.push برای انتقال قطعی در Next.js
+        router.push("/admin/orders?tab=reviewed");
+        router.refresh();
+      } else {
+        toast.error("خطا در تغییر وضعیت");
+      }
     } catch (error) {
-      toast.error("خطا در تغییر وضعیت");
+      toast.error("خطا در شبکه");
+    } finally {
       setLoading(false);
     }
   };
@@ -79,7 +83,6 @@ export default function OrderDetailActions({ orderId, currentStatus, address }: 
                 <Clock size={32} />
               </div>
               <h3 className="font-black text-xl text-slate-800">زمان آماده‌سازی</h3>
-              <p className="text-sm text-slate-500 mt-2">این زمان به مشتری نمایش داده می‌شود.</p>
             </div>
 
             <div className="flex items-center justify-between bg-slate-50 p-2 rounded-2xl mb-6 border border-slate-200">

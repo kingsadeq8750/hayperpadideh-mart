@@ -27,12 +27,12 @@ export default function AdminSalesChart({ data }: { data: ChartData[] }) {
               tick={{ fill: '#64748b', fontSize: 12 }} 
               axisLine={false} 
               tickLine={false}
-              tickFormatter={(value) => value === 0 ? "0" : `${(value / 1000).toLocaleString()}k`}
+              // 👇 این خط اصلاح شد تا اعداد به جای 0.002K به صورت 2000 نمایش داده شوند
+              tickFormatter={(value) => value === 0 ? "0" : value.toLocaleString()}
             />
             <Tooltip 
               contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)', fontFamily: 'Vazirmatn' }}
               labelStyle={{ color: '#64748b', marginBottom: '4px' }}
-              /* اینجا تایپ را به any تغییر دادیم تا ارور ندهد */
               formatter={(value: any) => [`${Number(value).toLocaleString("fa-IR")} تومان`, "فروش"]}
             />
             <Line 

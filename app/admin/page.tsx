@@ -77,3 +77,11 @@ export default async function AdminDashboard() {
     </div>
   );
 }
+{/* دکمه مدیریت کدهای تخفیف */}
+<Link href="/admin/coupons" className="flex items-center gap-3 bg-teal-600 text-white p-4 rounded-2xl shadow-lg shadow-teal-200 mb-8 hover:bg-teal-700 transition-colors">
+  <TicketPercent size={24} />
+  <div>
+    <h2 className="font-bold text-lg">کدهای تخفیف</h2>
+    <p className="text-teal-100 text-xs mt-1">ساخت کد تخفیف برای کمپین‌های فروش</p>
+  </div>
+</Link>

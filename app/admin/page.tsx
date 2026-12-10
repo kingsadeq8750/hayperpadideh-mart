@@ -70,6 +70,13 @@ export default async function AdminDashboard() {
         <div>
           <h2 className="font-bold text-lg">مدیریت کاربران و کارمندان</h2>
           <p className="text-indigo-100 text-xs mt-1">تعیین سطح دسترسی (مشتری، کارمند، مدیر)</p>
+<Link href="/admin/tickets" className="flex items-center gap-3 bg-orange-500 text-white p-4 rounded-2xl shadow-lg shadow-orange-200 mb-8 hover:bg-orange-600 transition-colors">
+  <MessageSquare size={24} />
+  <div>
+    <h2 className="font-bold text-lg">تیکت‌های پشتیبانی</h2>
+    <p className="text-orange-100 text-xs mt-1">پاسخ به پیام‌های مشتریان</p>
+  </div>
+</Link>
         </div>
       </Link>
 

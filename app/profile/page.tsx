@@ -4,20 +4,21 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import LogoutButton from "../components/LogoutButton";
 import OrderStatusStepper from "../components/OrderStatusStepper";
-import { Package, User as UserIcon, MapPin, ShoppingBag, Settings, Truck, Heart, ChevronLeft, Apple, Beef, ShoppingBasket } from "lucide-react";
+import { Package, User as UserIcon, MapPin, ShoppingBag, Settings, Truck, Heart, ChevronLeft, Apple, Beef, ShoppingBasket, Star, Bell, MessageSquare, MessageSquarePlus } from "lucide-react";
 
 export default async function ProfilePage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
 
   const params = await searchParams;
-  const activeTab = params.tab || "orders"; // orders | wishlist
+  const activeTab = params.tab || "orders";
 
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     include: {
       orders: { orderBy: { createdAt: "desc" } },
-      wishlists: { include: { product: true }, orderBy: { id: "desc" } }
+      wishlists: { include: { product: true }, orderBy: { id: "desc" } },
+      notifications: { where: { isRead: false } }
     }
   });
 
@@ -47,20 +48,8 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             )}
           </div>
         </div>
-<div className="flex gap-2 relative z-10 w-full md:w-auto justify-between md:justify-end">
-  <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
-    <span className="block text-[10px] md:text-xs text-blue-100 mb-1">مجموع خرید</span>
-    <span className="font-bold text-sm md:text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>
-  </div>
-  <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
-    <span className="block text-[10px] md:text-xs text-blue-100 mb-1">سفارشات</span>
-    <span className="font-bold text-sm md:text-lg">{orderCount}</span>
-  </div>
-  <div className="bg-yellow-400 text-yellow-900 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none shadow-lg shadow-yellow-200/50">
-    <span className="block text-[10px] md:text-xs font-bold mb-1 flex items-center justify-center gap-1"><Star size={12} className="fill-yellow-900" /> امتیاز</span>
-    <span className="font-black text-sm md:text-lg">{user.points}</span>
-  </div>
-</div>
+
+        <div className="flex gap-2 relative z-10 w-full md:w-auto justify-between md:justify-end">
           <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
             <span className="block text-[10px] md:text-xs text-blue-100 mb-1">مجموع خرید</span>
             <span className="font-bold text-sm md:text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>
@@ -69,9 +58,9 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             <span className="block text-[10px] md:text-xs text-blue-100 mb-1">سفارشات</span>
             <span className="font-bold text-sm md:text-lg">{orderCount}</span>
           </div>
-          <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
-            <span className="block text-[10px] md:text-xs text-blue-100 mb-1">علاقه‌مندی</span>
-            <span className="font-bold text-sm md:text-lg">{user.wishlists.length}</span>
+          <div className="bg-yellow-400 text-yellow-900 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none shadow-lg shadow-yellow-200/50">
+            <span className="block text-[10px] md:text-xs font-bold mb-1 flex items-center justify-center gap-1"><Star size={12} className="fill-yellow-900" /> امتیاز</span>
+            <span className="font-black text-sm md:text-lg">{user.points}</span>
           </div>
         </div>
       </div>
@@ -87,16 +76,27 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
           </Link>
         </div>
         
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-2">
           {user.role === "ADMIN" && (
-            <Link href="/admin" className="flex-1 bg-slate-800 text-white px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
-              <Settings size={18} /> پنل مدیریت
-<Link href="/profile/tickets" className="flex-1 bg-white border border-slate-200 text-slate-700 px-4 py-3 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
-  <MessageSquare size={18} /> پشتیبانی
-</Link>
+            <Link href="/admin" className="flex-1 min-w-[120px] bg-slate-800 text-white px-2 py-3 rounded-xl text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+              <Settings size={18} /> مدیریت
             </Link>
           )}
-          <div className={user.role === "ADMIN" ? "flex-1" : "w-full"}>
+          
+          <Link href="/profile/notifications" className="flex-1 min-w-[120px] relative bg-white border border-slate-200 text-slate-700 px-2 py-3 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+            <Bell size={18} /> اعلان‌ها
+            {user.notifications.length > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-[10px] font-bold text-white shadow-sm ring-2 ring-white">
+                {user.notifications.length}
+              </span>
+            )}
+          </Link>
+
+          <Link href="/profile/tickets" className="flex-1 min-w-[120px] bg-white border border-slate-200 text-slate-700 px-2 py-3 rounded-xl text-sm font-bold hover:bg-slate-50 transition-colors flex items-center justify-center gap-2 shadow-sm whitespace-nowrap">
+            <MessageSquare size={18} /> پشتیبانی
+          </Link>
+
+          <div className="flex-1 min-w-[120px]">
             <LogoutButton />
           </div>
         </div>
@@ -124,7 +124,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                   }`}>{order.status}</span>
                 </div>
 
-                {/* 👇 نوار پیشرفت زنده اینجا قرار می‌گیرد */}
                 <OrderStatusStepper status={order.status} prepTime={order.preparationTime} />
 
                 <div className="flex justify-between items-end mt-6 pt-4 border-t border-slate-50">
@@ -139,6 +138,24 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
                     </div>
                   )}
                 </div>
+
+                {order.status === "تحویل داده شده" && (
+                  <div className="mt-4 pt-4 border-t border-slate-100">
+                    {order.feedbackRating ? (
+                      <div className="bg-yellow-50 p-3 rounded-xl border border-yellow-100 flex items-center justify-between">
+                        <span className="text-sm font-bold text-yellow-800">شما به این سفارش امتیاز داده‌اید:</span>
+                        <div className="flex gap-1" dir="ltr">
+                          {[1,2,3,4,5].map(s => <Star key={s} size={14} className={s <= order.feedbackRating! ? "fill-yellow-500 text-yellow-500" : "text-gray-300"} />)}
+                        </div>
+                      </div>
+                    ) : (
+                      <Link href={`/profile/feedback/${order.id}`} className="w-full bg-slate-800 text-white py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-slate-900 transition-colors">
+                        <MessageSquarePlus size={18} /> ثبت بازخورد از این خرید
+                      </Link>
+                    )}
+                  </div>
+                )}
+
               </div>
             ))
           )}
@@ -148,7 +165,6 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
       {/* بخش علاقه‌مندی‌ها */}
       {activeTab === "wishlist" && (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {/* ... کدهای بخش علاقه‌مندی‌ها بدون تغییر باقی می‌ماند ... */}
           {user.wishlists.length === 0 ? (
             <div className="col-span-full bg-white p-12 text-center rounded-3xl shadow-sm border border-slate-100">
               <Heart size={64} className="mx-auto text-slate-200 mb-4" />

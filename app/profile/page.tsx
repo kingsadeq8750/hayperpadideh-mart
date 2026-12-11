@@ -47,8 +47,20 @@ export default async function ProfilePage({ searchParams }: { searchParams: Prom
             )}
           </div>
         </div>
-
-        <div className="flex gap-3 relative z-10 w-full md:w-auto justify-between md:justify-end">
+<div className="flex gap-2 relative z-10 w-full md:w-auto justify-between md:justify-end">
+  <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
+    <span className="block text-[10px] md:text-xs text-blue-100 mb-1">مجموع خرید</span>
+    <span className="font-bold text-sm md:text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>
+  </div>
+  <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
+    <span className="block text-[10px] md:text-xs text-blue-100 mb-1">سفارشات</span>
+    <span className="font-bold text-sm md:text-lg">{orderCount}</span>
+  </div>
+  <div className="bg-yellow-400 text-yellow-900 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none shadow-lg shadow-yellow-200/50">
+    <span className="block text-[10px] md:text-xs font-bold mb-1 flex items-center justify-center gap-1"><Star size={12} className="fill-yellow-900" /> امتیاز</span>
+    <span className="font-black text-sm md:text-lg">{user.points}</span>
+  </div>
+</div>
           <div className="bg-white/10 backdrop-blur-md px-3 py-3 rounded-xl text-center flex-1 md:flex-none">
             <span className="block text-[10px] md:text-xs text-blue-100 mb-1">مجموع خرید</span>
             <span className="font-bold text-sm md:text-lg">{totalSpent.toLocaleString("fa-IR")} <span className="text-[10px] font-normal">ت</span></span>

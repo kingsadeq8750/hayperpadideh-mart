@@ -53,3 +53,8 @@
     "esbuild@0.28.2": true
   }
 }
+"scripts": {
+  "postinstall": "prisma generate",
+  "build": "prisma generate && next build",
+  ...
+}

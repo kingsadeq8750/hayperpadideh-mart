@@ -2,13 +2,12 @@ import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { auth } from "../../../../auth";
 
-export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function PATCH(request: Request) {
   try {
     const session = await auth();
     if (session?.user?.role !== "ADMIN") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
 
-    const { id } = await params;
-    const { isActive } = await request.json();
+    const { id, isActive } = await request.json(); // ID از داخل بادی خوانده می‌شود
 
     const updatedCoupon = await prisma.coupon.update({
       where: { id: Number(id) },
@@ -21,12 +20,13 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   }
 }
 
-export async function DELETE(request: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function DELETE(request: Request) {
   try {
     const session = await auth();
     if (session?.user?.role !== "ADMIN") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
 
-    const { id } = await params;
+    const { id } = await request.json(); // ID از داخل بادی خوانده می‌شود
+
     await prisma.coupon.delete({ where: { id: Number(id) } });
 
     return NextResponse.json({ success: true }, { status: 200 });

@@ -34,17 +34,21 @@ export default function AdminCouponManager({ coupons }: { coupons: any[] }) {
   };
 
   const handleToggle = async (id: number, currentStatus: boolean) => {
-    await fetch(`/api/coupons/${id}`, {
+    await fetch("/api/coupons/action", { // 👈 مسیر جدید
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !currentStatus }),
+      body: JSON.stringify({ id, isActive: !currentStatus }), // 👈 ID داخل بادی
     });
     router.refresh();
   };
 
   const handleDelete = async (id: number) => {
     if (!confirm("آیا از حذف این کد مطمئن هستید؟")) return;
-    await fetch(`/api/coupons/${id}`, { method: "DELETE" });
+    await fetch("/api/coupons/action", { // 👈 مسیر جدید
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }), // 👈 ID داخل بادی
+    });
     toast.success("کد حذف شد");
     router.refresh();
   };

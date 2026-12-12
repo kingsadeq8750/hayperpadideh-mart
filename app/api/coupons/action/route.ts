@@ -7,7 +7,7 @@ export async function PATCH(request: Request) {
     const session = await auth();
     if (session?.user?.role !== "ADMIN") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
 
-    const { id, isActive } = await request.json(); // ID از داخل بادی خوانده می‌شود
+    const { id, isActive } = await request.json();
 
     const updatedCoupon = await prisma.coupon.update({
       where: { id: Number(id) },
@@ -25,7 +25,7 @@ export async function DELETE(request: Request) {
     const session = await auth();
     if (session?.user?.role !== "ADMIN") return NextResponse.json({ error: "دسترسی غیرمجاز" }, { status: 403 });
 
-    const { id } = await request.json(); // ID از داخل بادی خوانده می‌شود
+    const { id } = await request.json();
 
     await prisma.coupon.delete({ where: { id: Number(id) } });
 

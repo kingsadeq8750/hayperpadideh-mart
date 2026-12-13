@@ -2,19 +2,11 @@ import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
 import {
-  Package,
-  ShoppingCart,
-  Users,
-  DollarSign,
   Shield,
   MessageSquare,
   TicketPercent,
   CreditCard,
-  Database,
-  History,
   AlertTriangle,
-  Eye,
-  Star,
   Box
 } from "lucide-react";
 import { auth } from "../../auth";
@@ -25,7 +17,9 @@ export default async function AdminDashboard() {
 
   if (!session?.user) redirect("/login");
 
-  if (session.user.role === "STAFF") redirect("/admin/orders");
+  if (session.user.role === "STAFF") {
+    redirect("/admin/orders");
+  }
 
   const totalProducts = await prisma.product.count();
   const totalOrders = await prisma.order.count();
@@ -145,7 +139,7 @@ export default async function AdminDashboard() {
       {lowStockCount > 0 && (
         <Link
           href="/admin/inventory"
-          className="flex items-center justify-between bg-red-50 border-2 border-red-200 p-4 rounded-2xl mb-8 hover:bg-red-100 transition-colors animate-pulse"
+          className="flex items-center justify-between bg-red-50 border-2 border-red-200 p-4 rounded-2xl mb-8 hover:bg-red-100 transition-colors"
         >
           <div className="flex items-center gap-3 text-red-700">
             <AlertTriangle size={24} />
@@ -257,70 +251,6 @@ export default async function AdminDashboard() {
             </h2>
             <p className="text-amber-100 text-xs mt-1">
               شارژ کالا و مشاهده تاریخچه ورود و خروج
-            </p>
-          </div>
-        </Link>
-
-        {/* پشتیبان‌گیری */}
-        <Link
-          href="/admin/backup"
-          className="flex items-center gap-3 bg-gray-800 text-white p-4 rounded-2xl shadow-lg shadow-gray-300 hover:bg-gray-900 transition-colors"
-        >
-          <Database size={24} />
-          <div>
-            <h2 className="font-bold text-lg">
-              پشتیبان‌گیری
-            </h2>
-            <p className="text-gray-300 text-xs mt-1">
-              دانلود نسخه کامل اطلاعات
-            </p>
-          </div>
-        </Link>
-
-        {/* تاریخچه فعالیت‌ها */}
-        <Link
-          href="/admin/logs"
-          className="flex items-center gap-3 bg-slate-500 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-600 transition-colors"
-        >
-          <History size={24} />
-          <div>
-            <h2 className="font-bold text-lg">
-              تاریخچه فعالیت‌ها
-            </h2>
-            <p className="text-slate-200 text-xs mt-1">
-              مشاهده اقدامات مدیران
-            </p>
-          </div>
-        </Link>
-
-        {/* تحلیل رفتار کاربران */}
-        <Link
-          href="/admin/analytics"
-          className="flex items-center gap-3 bg-cyan-600 text-white p-4 rounded-2xl shadow-lg shadow-cyan-200 hover:bg-cyan-700 transition-colors"
-        >
-          <Eye size={24} />
-          <div>
-            <h2 className="font-bold text-lg">
-              تحلیل رفتار کاربران
-            </h2>
-            <p className="text-cyan-100 text-xs mt-1">
-              مشاهده پربازدیدترین محصولات
-            </p>
-          </div>
-        </Link>
-
-        {/* بازخوردهای مشتریان */}
-        <Link
-          href="/admin/surveys"
-          className="flex items-center gap-3 bg-yellow-500 text-white p-4 rounded-2xl shadow-lg shadow-yellow-200 hover:bg-yellow-600 transition-colors"
-        >
-          <Star size={24} />
-          <div>
-            <h2 className="font-bold text-lg">
-              بازخوردهای مشتریان
-            </h2>
-            <p className="text-yellow-100 text-xs mt-1">
-              مشاهده رضایت و نظرات پس از خرید
             </p>
           </div>
         </Link>

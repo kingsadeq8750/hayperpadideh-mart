@@ -1,4 +1,3 @@
-
 import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
@@ -15,7 +14,8 @@ import {
   History,
   AlertTriangle,
   Eye,
-  Star
+  Star,
+  Box
 } from "lucide-react";
 import { auth } from "../../auth";
 import { redirect } from "next/navigation";
@@ -32,12 +32,17 @@ export default async function AdminDashboard() {
   const totalUsers = await prisma.user.count();
 
   const lowStockCount = await prisma.product.count({
-    where: { stock: { lte: 5 }, isActive: true }
+    where: {
+      stock: { lte: 5 },
+      isActive: true
+    }
   });
 
   const salesAggregate = await prisma.order.aggregate({
     _sum: { total: true },
-    where: { status: { contains: "پرداخت شده" } }
+    where: {
+      status: { contains: "پرداخت شده" }
+    }
   });
 
   const totalSales = salesAggregate._sum.total ?? 0;
@@ -50,7 +55,10 @@ export default async function AdminDashboard() {
       createdAt: { gte: sevenDaysAgo },
       status: { contains: "پرداخت شده" }
     },
-    select: { createdAt: true, total: true }
+    select: {
+      createdAt: true,
+      total: true
+    }
   });
 
   const chartData = [];
@@ -89,6 +97,7 @@ export default async function AdminDashboard() {
         داشبورد مدیریت
       </h1>
 
+      {/* آمار کلی */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
 
         <Link
@@ -132,6 +141,7 @@ export default async function AdminDashboard() {
 
       </div>
 
+      {/* هشدار موجودی کم */}
       {lowStockCount > 0 && (
         <Link
           href="/admin/inventory"
@@ -155,6 +165,7 @@ export default async function AdminDashboard() {
         </Link>
       )}
 
+      {/* دکمه‌های مدیریت */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
 
         <Link
@@ -202,10 +213,10 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* دکمه تراکنش‌های مالی */}
+        {/* تراکنش‌های مالی */}
         <Link
           href="/admin/transactions"
-          className="flex items-center gap-3 bg-slate-700 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 mb-8 hover:bg-slate-800 transition-colors"
+          className="flex items-center gap-3 bg-slate-700 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-800 transition-colors"
         >
           <CreditCard size={24} />
           <div>
@@ -218,10 +229,10 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* دکمه پنل بازاریابی */}
+        {/* پنل بازاریابی */}
         <Link
           href="/admin/marketing"
-          className="flex items-center gap-3 bg-rose-600 text-white p-4 rounded-2xl shadow-lg shadow-rose-200 mb-8 hover:bg-rose-700 transition-colors"
+          className="flex items-center gap-3 bg-rose-600 text-white p-4 rounded-2xl shadow-lg shadow-rose-200 hover:bg-rose-700 transition-colors"
         >
           <MessageSquare size={24} />
           <div>
@@ -234,21 +245,23 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
+        {/* مدیریت انبار */}
         <Link
           href="/admin/inventory"
           className="flex items-center gap-3 bg-amber-600 text-white p-4 rounded-2xl shadow-lg shadow-amber-200 hover:bg-amber-700 transition-colors"
         >
-          <Package size={24} />
+          <Box size={24} />
           <div>
             <h2 className="font-bold text-lg">
               مدیریت انبار
             </h2>
             <p className="text-amber-100 text-xs mt-1">
-              شارژ کالا و لاگ ورود/خروج
+              شارژ کالا و مشاهده تاریخچه ورود و خروج
             </p>
           </div>
         </Link>
 
+        {/* پشتیبان‌گیری */}
         <Link
           href="/admin/backup"
           className="flex items-center gap-3 bg-gray-800 text-white p-4 rounded-2xl shadow-lg shadow-gray-300 hover:bg-gray-900 transition-colors"
@@ -264,6 +277,7 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
+        {/* تاریخچه فعالیت‌ها */}
         <Link
           href="/admin/logs"
           className="flex items-center gap-3 bg-slate-500 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-600 transition-colors"
@@ -279,6 +293,7 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
+        {/* تحلیل رفتار کاربران */}
         <Link
           href="/admin/analytics"
           className="flex items-center gap-3 bg-cyan-600 text-white p-4 rounded-2xl shadow-lg shadow-cyan-200 hover:bg-cyan-700 transition-colors"
@@ -294,6 +309,7 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
+        {/* بازخوردهای مشتریان */}
         <Link
           href="/admin/surveys"
           className="flex items-center gap-3 bg-yellow-500 text-white p-4 rounded-2xl shadow-lg shadow-yellow-200 hover:bg-yellow-600 transition-colors"
@@ -311,6 +327,7 @@ export default async function AdminDashboard() {
 
       </div>
 
+      {/* نمودار فروش */}
       <AdminSalesChart data={chartData} />
 
     </div>

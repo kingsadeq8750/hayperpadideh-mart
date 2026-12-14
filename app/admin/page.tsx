@@ -1,3 +1,4 @@
+
 import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
@@ -8,7 +9,8 @@ import {
   CreditCard,
   AlertTriangle,
   Box,
-  Database
+  Database,
+  History
 } from "lucide-react";
 import { auth } from "../../auth";
 import { redirect } from "next/navigation";
@@ -268,6 +270,22 @@ export default async function AdminDashboard() {
             </h2>
             <p className="text-gray-300 text-xs mt-1">
               دانلود نسخه کامل اطلاعات فروشگاه
+            </p>
+          </div>
+        </Link>
+
+        {/* تاریخچه فعالیت مدیران */}
+        <Link
+          href="/admin/logs"
+          className="flex items-center gap-3 bg-slate-500 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-600 transition-colors"
+        >
+          <History size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              تاریخچه فعالیت‌ها
+            </h2>
+            <p className="text-slate-200 text-xs mt-1">
+              مشاهده اقدامات مدیران و کارمندان
             </p>
           </div>
         </Link>

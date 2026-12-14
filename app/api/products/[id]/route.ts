@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../lib/prisma";
 import { auth } from "../../../../auth";
+import { logAction } from "../../../../lib/logger";
 
 type RouteContext = {
   params: Promise<{ id: string }>;
@@ -88,7 +89,10 @@ export async function PATCH(
   try {
     const session = await auth();
 
-    if (!session?.user || !["ADMIN", "STAFF"].includes(session.user.role)) {
+    if (
+      !session?.user?.id ||
+      !["ADMIN", "STAFF"].includes(session.user.role)
+    ) {
       return NextResponse.json(
         { error: "دسترسی غیرمجاز" },
         { status: 403 }
@@ -133,7 +137,9 @@ export async function PATCH(
       "image",
     ];
 
-    if (Object.keys(rawBody).some((key) => !allowedFields.includes(key))) {
+    if (Object.keys(rawBody).some(
+      (key) => !allowedFields.includes(key)
+    )) {
       return NextResponse.json(
         { error: "فیلد غیرمجاز ارسال شده است" },
         { status: 400 }
@@ -245,12 +251,45 @@ export async function PATCH(
       );
     }
 
+    const oldProduct = await prisma.product.findUnique({
+      where: { id: productId },
+    });
+
+    if (!oldProduct) {
+      return NextResponse.json(
+        { error: "محصول پیدا نشد" },
+        { status: 404 }
+      );
+    }
+
     const updatedProduct = await prisma.product.update({
       where: { id: productId },
       data,
     });
 
+    const changes: string[] = [];
+
+    for (const key of Object.keys(data) as Array<keyof typeof data>) {
+      const oldValue = oldProduct[key as keyof typeof oldProduct];
+      const newValue = updatedProduct[key as keyof typeof updatedProduct];
+
+      if (oldValue !== newValue) {
+        changes.push(
+          `${String(key)}: "${String(oldValue)}" به "${String(newValue)}"`
+        );
+      }
+    }
+
+    if (changes.length > 0) {
+      await logAction(
+        session.user.id,
+        "ویرایش محصول",
+        `محصول "${updatedProduct.name}" (کد: ${productId})؛ تغییرات: ${changes.join(" | ")}`
+      );
+    }
+
     return NextResponse.json(updatedProduct);
+
   } catch (error) {
     if (isNotFound(error)) {
       return NextResponse.json(
@@ -276,7 +315,10 @@ export async function DELETE(
   try {
     const session = await auth();
 
-    if (session?.user?.role !== "ADMIN") {
+    if (
+      !session?.user?.id ||
+      session.user.role !== "ADMIN"
+    ) {
       return NextResponse.json(
         { error: "فقط مدیر ارشد می‌تواند محصول را حذف کند" },
         { status: 403 }
@@ -293,11 +335,33 @@ export async function DELETE(
       );
     }
 
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: {
+        id: true,
+        name: true,
+      },
+    });
+
+    if (!product) {
+      return NextResponse.json(
+        { error: "محصول پیدا نشد" },
+        { status: 404 }
+      );
+    }
+
     await prisma.product.delete({
       where: { id: productId },
     });
 
+    await logAction(
+      session.user.id,
+      "حذف محصول",
+      `محصول "${product.name}" (کد: ${productId}) توسط مدیر حذف شد.`
+    );
+
     return NextResponse.json({ success: true });
+
   } catch (error) {
     if (isNotFound(error)) {
       return NextResponse.json(

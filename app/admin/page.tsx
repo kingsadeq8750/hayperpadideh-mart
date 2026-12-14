@@ -7,7 +7,11 @@ import {
   TicketPercent,
   CreditCard,
   AlertTriangle,
-  Box
+  Box,
+  Database,
+  History,
+  Eye,
+  Star
 } from "lucide-react";
 import { auth } from "../../auth";
 import { redirect } from "next/navigation";
@@ -207,7 +211,6 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* تراکنش‌های مالی */}
         <Link
           href="/admin/transactions"
           className="flex items-center gap-3 bg-slate-700 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-800 transition-colors"
@@ -223,7 +226,6 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* پنل بازاریابی */}
         <Link
           href="/admin/marketing"
           className="flex items-center gap-3 bg-rose-600 text-white p-4 rounded-2xl shadow-lg shadow-rose-200 hover:bg-rose-700 transition-colors"
@@ -239,7 +241,6 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
-        {/* مدیریت انبار */}
         <Link
           href="/admin/inventory"
           className="flex items-center gap-3 bg-amber-600 text-white p-4 rounded-2xl shadow-lg shadow-amber-200 hover:bg-amber-700 transition-colors"
@@ -251,6 +252,66 @@ export default async function AdminDashboard() {
             </h2>
             <p className="text-amber-100 text-xs mt-1">
               شارژ کالا و مشاهده تاریخچه ورود و خروج
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/admin/backup"
+          className="flex items-center gap-3 bg-gray-800 text-white p-4 rounded-2xl shadow-lg shadow-gray-300 hover:bg-gray-900 transition-colors"
+        >
+          <Database size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              پشتیبان‌گیری
+            </h2>
+            <p className="text-gray-300 text-xs mt-1">
+              دانلود نسخه کامل اطلاعات
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/admin/logs"
+          className="flex items-center gap-3 bg-slate-500 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-600 transition-colors"
+        >
+          <History size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              تاریخچه فعالیت‌ها
+            </h2>
+            <p className="text-slate-200 text-xs mt-1">
+              مشاهده اقدامات مدیران
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/admin/analytics"
+          className="flex items-center gap-3 bg-cyan-600 text-white p-4 rounded-2xl shadow-lg shadow-cyan-200 hover:bg-cyan-700 transition-colors"
+        >
+          <Eye size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              تحلیل رفتار کاربران
+            </h2>
+            <p className="text-cyan-100 text-xs mt-1">
+              مشاهده پربازدیدترین محصولات
+            </p>
+          </div>
+        </Link>
+
+        <Link
+          href="/admin/surveys"
+          className="flex items-center gap-3 bg-yellow-500 text-white p-4 rounded-2xl shadow-lg shadow-yellow-200 hover:bg-yellow-600 transition-colors"
+        >
+          <Star size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              بازخوردهای مشتریان
+            </h2>
+            <p className="text-yellow-100 text-xs mt-1">
+              مشاهده رضایت و نظرات پس از خرید
             </p>
           </div>
         </Link>

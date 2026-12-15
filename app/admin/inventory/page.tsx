@@ -1,184 +1,170 @@
+
 import { prisma } from "../../../lib/prisma";
+import Link from "next/link";
+import {
+  ArrowRight,
+  ArrowDownRight,
+  ArrowUpRight,
+  AlertTriangle,
+} from "lucide-react";
 import { auth } from "../../../auth";
 import { redirect } from "next/navigation";
-import Link from "next/link";
-import { Package, ArrowDownToLine, ArrowUpFromLine, AlertTriangle, History, ArrowRight } from "lucide-react";
 import InventoryRestockForm from "../../components/InventoryRestockForm";
-
-export const metadata = {
-  title: "مدیریت انبار | هایپر پدیده",
-};
 
 export default async function AdminInventoryPage() {
   const session = await auth();
 
-  if (!session?.user || !["ADMIN", "STAFF"].includes(session.user.role)) {
-    redirect("/login");
+  if (!session?.user) redirect("/login");
+
+  if (session.user.role !== "ADMIN") {
+    redirect("/admin/orders");
   }
 
-  const [products, logs] = await Promise.all([
-    prisma.product.findMany({
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        stock: true,
-        isActive: true,
-      },
-    }),
-    prisma.inventoryLog.findMany({
-      take: 100,
-      orderBy: { createdAt: "desc" },
-      include: {
-        product: {
-          select: { name: true },
-        },
-      },
-    }),
-  ]);
+  const products = await prisma.product.findMany({
+    orderBy: { name: "asc" },
+  });
 
-  const totalProducts = products.length;
-  const totalStock = products.reduce((sum, product) => sum + product.stock, 0);
-  const lowStock = products.filter(product => product.stock <= 5);
-  const outOfStock = products.filter(product => product.stock === 0);
+  const lowStockProducts = await prisma.product.findMany({
+    where: {
+      stock: { lte: 5 },
+      isActive: true,
+    },
+    orderBy: { stock: "asc" },
+  });
+
+  const logs = await prisma.inventoryLog.findMany({
+    include: { product: true },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
 
   return (
-    <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6 pb-24" dir="rtl">
-      <div className="flex items-center gap-3">
+    <div
+      className="max-w-5xl mx-auto p-4 md:p-8 mb-24"
+      dir="rtl"
+    >
+      <div className="flex items-center gap-4 mb-6">
         <Link
           href="/admin"
-          className="p-3 bg-white border rounded-xl text-slate-600"
+          className="bg-slate-100 p-2 rounded-xl text-slate-600 hover:bg-slate-200 transition-colors"
         >
           <ArrowRight size={20} />
         </Link>
+
         <div>
-          <h1 className="text-2xl font-black text-slate-800">مدیریت انبار</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            کنترل موجودی و تاریخچه ورود و خروج کالا
+          <h1 className="text-2xl font-black text-slate-800">
+            مدیریت انبار
+          </h1>
+          <p className="text-sm text-slate-500">
+            تاریخچه ورود و خروج کالا
           </p>
         </div>
       </div>
 
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-white border rounded-2xl p-4">
-          <Package className="text-blue-600 mb-2" />
-          <p className="text-xs text-slate-500">تعداد محصولات</p>
-          <p className="text-2xl font-black">{totalProducts}</p>
+      {/* هشدار محصولات بحرانی */}
+      <div className="bg-red-50 border border-red-200 rounded-2xl p-5 mb-8">
+        <h2 className="font-bold text-red-700 flex items-center gap-2 mb-4">
+          <AlertTriangle size={20} />
+          محصولات در آستانه اتمام موجودی
+        </h2>
+
+        {lowStockProducts.length === 0 ? (
+          <p className="text-sm text-green-700 bg-green-50 p-4 rounded-xl">
+            موجودی تمام محصولات فعال در وضعیت مناسبی قرار دارد.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            {lowStockProducts.map((p) => (
+              <div
+                key={p.id}
+                className="bg-white p-3 rounded-xl border border-red-100 flex justify-between items-center shadow-sm"
+              >
+                <span className="font-bold text-slate-700 text-sm">
+                  {p.name}
+                </span>
+
+                <span
+                  className={`px-3 py-1 rounded-lg text-xs font-black ${
+                    p.stock === 0
+                      ? "bg-red-500 text-white"
+                      : "bg-orange-100 text-orange-700"
+                  }`}
+                >
+                  {p.stock === 0 ? "ناموجود" : `${p.stock} عدد`}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* فرم شارژ انبار */}
+        <div className="md:col-span-1">
+          <InventoryRestockForm products={products} />
         </div>
 
-        <div className="bg-white border rounded-2xl p-4">
-          <ArrowDownToLine className="text-emerald-600 mb-2" />
-          <p className="text-xs text-slate-500">مجموع موجودی</p>
-          <p className="text-2xl font-black">{totalStock.toLocaleString("fa-IR")}</p>
-        </div>
+        {/* تاریخچه تغییرات موجودی */}
+        <div className="md:col-span-2 bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+          <h2 className="font-bold text-slate-800 mb-4">
+            تاریخچه تغییرات موجودی
+          </h2>
 
-        <div className="bg-white border rounded-2xl p-4">
-          <AlertTriangle className="text-amber-500 mb-2" />
-          <p className="text-xs text-slate-500">موجودی کم (۵ یا کمتر)</p>
-          <p className="text-2xl font-black">{lowStock.length}</p>
-        </div>
+          <div className="space-y-3">
+            {logs.length === 0 ? (
+              <p className="text-center text-slate-500 py-6">
+                هیچ تغییری در انبار ثبت نشده است.
+              </p>
+            ) : (
+              logs.map((log) => (
+                <div
+                  key={log.id}
+                  className="flex justify-between items-center p-3 rounded-xl border border-slate-100 hover:bg-slate-50 transition-colors"
+                >
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`p-2 rounded-lg ${
+                        log.changeAmount > 0
+                          ? "bg-green-50 text-green-600"
+                          : "bg-red-50 text-red-600"
+                      }`}
+                    >
+                      {log.changeAmount > 0 ? (
+                        <ArrowUpRight size={20} />
+                      ) : (
+                        <ArrowDownRight size={20} />
+                      )}
+                    </div>
 
-        <div className="bg-white border rounded-2xl p-4">
-          <Package className="text-red-600 mb-2" />
-          <p className="text-xs text-slate-500">ناموجود</p>
-          <p className="text-2xl font-black">{outOfStock.length}</p>
-        </div>
-      </section>
+                    <div>
+                      <h3 className="font-bold text-slate-800 text-sm">
+                        {log.product.name}
+                      </h3>
 
-      {session.user.role === "ADMIN" && (
-        <InventoryRestockForm products={products} />
-      )}
+                      <span className="text-[10px] text-slate-400">
+                        {log.note} -{" "}
+                        {new Date(log.createdAt).toLocaleString("fa-IR")}
+                      </span>
+                    </div>
+                  </div>
 
-      <section className="bg-white border rounded-2xl overflow-hidden">
-        <div className="p-4 border-b">
-          <h2 className="font-black text-lg">موجودی محصولات</h2>
+                  <div
+                    className={`font-black text-sm dir-ltr ${
+                      log.changeAmount > 0
+                        ? "text-green-600"
+                        : "text-red-600"
+                    }`}
+                  >
+                    {log.changeAmount > 0
+                      ? `+${log.changeAmount}`
+                      : log.changeAmount}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
         </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="p-3">محصول</th>
-                <th className="p-3">موجودی</th>
-                <th className="p-3">وضعیت</th>
-              </tr>
-            </thead>
-            <tbody>
-              {products.map(product => (
-                <tr key={product.id} className="border-t">
-                  <td className="p-3 font-bold">{product.name}</td>
-                  <td className="p-3">{product.stock.toLocaleString("fa-IR")}</td>
-                  <td className="p-3">
-                    {product.stock === 0 ? (
-                      <span className="text-red-600 font-bold">ناموجود</span>
-                    ) : product.stock <= 5 ? (
-                      <span className="text-amber-600 font-bold">موجودی کم</span>
-                    ) : (
-                      <span className="text-emerald-600 font-bold">موجود</span>
-                    )}
-                  </td>
-                </tr>
-              ))}
-              {products.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="p-6 text-center text-slate-500">
-                    محصولی ثبت نشده است.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section className="bg-white border rounded-2xl overflow-hidden">
-        <div className="p-4 border-b flex items-center gap-2">
-          <History className="text-slate-600" />
-          <h2 className="font-black text-lg">تاریخچه ورود و خروج کالا</h2>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm text-right">
-            <thead className="bg-slate-50 text-slate-600">
-              <tr>
-                <th className="p-3">محصول</th>
-                <th className="p-3">نوع عملیات</th>
-                <th className="p-3">تعداد</th>
-                <th className="p-3">توضیحات</th>
-                <th className="p-3">تاریخ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.map(log => (
-                <tr key={log.id} className="border-t">
-                  <td className="p-3 font-bold">{log.product.name}</td>
-                  <td className="p-3">
-                    {log.changeAmount > 0 ? (
-                      <span className="text-emerald-600 font-bold">ورود کالا</span>
-                    ) : (
-                      <span className="text-red-600 font-bold">خروج کالا</span>
-                    )}
-                  </td>
-                  <td className="p-3 font-bold">
-                    {Math.abs(log.changeAmount).toLocaleString("fa-IR")}
-                  </td>
-                  <td className="p-3">{log.note || "-"}</td>
-                  <td className="p-3 whitespace-nowrap">
-                    {new Date(log.createdAt).toLocaleString("fa-IR")}
-                  </td>
-                </tr>
-              ))}
-              {logs.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="p-6 text-center text-slate-500">
-                    هنوز تراکنشی در انبار ثبت نشده است.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </main>
+      </div>
+    </div>
   );
 }

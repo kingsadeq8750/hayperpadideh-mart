@@ -9,16 +9,17 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(cuid())
+  id            String    @id @default(cuid())
   name          String?
-  email         String?        @unique
+  email         String?   @unique
   password      String?
-  role          String         @default("USER")
+  role          String    @default("USER")
   tags          String?
   adminNotes    String?
-  points        Int            @default(0)
+  points        Int       @default(0)
   emailVerified DateTime?
   image         String?
+
   accounts      Account[]
   sessions      Session[]
   orders        Order[]
@@ -30,15 +31,16 @@ model User {
 }
 
 model Product {
-  id            Int            @id @default(autoincrement())
+  id            Int      @id @default(autoincrement())
   name          String
   description   String?
   price         Int
   category      String
   image         String?
-  stock         Int            @default(0)
-  isActive      Boolean        @default(true)
-  createdAt     DateTime       @default(now())
+  stock         Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
   reviews       Review[]
   wishlists     Wishlist[]
   inventoryLogs InventoryLog[]
@@ -46,26 +48,28 @@ model Product {
 }
 
 model Order {
-  id              Int           @id @default(autoincrement())
-  customerName    String
-  phone           String
-  address         String
-  total           Int
-  discountAmount  Int           @default(0)
-  couponCode      String?
-  items           Json?
-  status          String        @default("جدید")
-  customerNotes   String?
+  id             Int      @id @default(autoincrement())
+  customerName   String
+  phone          String
+  address        String
+  total          Int
+  discountAmount Int      @default(0)
+  couponCode     String?
+  items          Json?
+  status         String   @default("جدید")
+  customerNotes  String?
   preparationTime String?
-  trackingCode    String?
-  lat             Float?
-  lng             Float?
+  trackingCode   String?
+  lat            Float?
+  lng            Float?
+
   feedbackRating  Int?
-  feedbackComment String?
-  userId          String?
-  user            User?         @relation(fields: [userId], references: [id])
-  createdAt       DateTime      @default(now())
-  transactions    Transaction[]
+  feedbackComment String?  @db.Text
+
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id])
+  createdAt      DateTime @default(now())
+  transactions   Transaction[]
 }
 
 model Transaction {
@@ -77,7 +81,8 @@ model Transaction {
   refId     String?
   authority String?
   createdAt DateTime @default(now())
-  order     Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 }
 
 model Category {
@@ -120,13 +125,14 @@ model Coupon {
 }
 
 model Ticket {
-  id        Int           @id @default(autoincrement())
+  id        Int      @id @default(autoincrement())
   userId    String
   subject   String
-  status    String        @default("باز")
-  createdAt DateTime      @default(now())
-  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  replies   TicketReply[]
+  status    String   @default("باز")
+  createdAt DateTime @default(now())
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replies TicketReply[]
 }
 
 model TicketReply {
@@ -135,7 +141,8 @@ model TicketReply {
   senderId  String
   message   String   @db.Text
   createdAt DateTime @default(now())
-  ticket    Ticket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 }
 
 model Notification {
@@ -146,7 +153,8 @@ model Notification {
   isRead    Boolean  @default(false)
   link      String?
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model InventoryLog {
@@ -156,7 +164,8 @@ model InventoryLog {
   type         String
   note         String?
   createdAt    DateTime @default(now())
-  product      Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model AdminLog {
@@ -165,14 +174,16 @@ model AdminLog {
   action    String
   details   String?  @db.Text
   createdAt DateTime @default(now())
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model ProductView {
   id        Int      @id @default(autoincrement())
   productId Int
   createdAt DateTime @default(now())
-  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 }
 
 model GlobalDiscount {
@@ -197,7 +208,8 @@ model Account {
   scope             String?
   id_token          String? @db.Text
   session_state     String?
-  user              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([provider, providerAccountId])
 }
@@ -207,7 +219,8 @@ model Session {
   sessionToken String   @unique
   userId       String
   expires      DateTime
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model VerificationToken {

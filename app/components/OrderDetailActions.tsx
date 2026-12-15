@@ -17,14 +17,12 @@ import toast from "react-hot-toast";
 export default function OrderDetailActions({
   orderId,
   currentStatus,
-  address,
 }: {
   orderId: number;
   currentStatus: string;
   address: string;
 }) {
   const router = useRouter();
-
   const [loading, setLoading] = useState(false);
   const [showTimeModal, setShowTimeModal] = useState(false);
   const [prepTime, setPrepTime] = useState(30);
@@ -45,7 +43,7 @@ export default function OrderDetailActions({
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.error || "تغییر وضعیت سفارش ناموفق بود.");
+        toast.error(data.error || "تغییر وضعیت ناموفق بود.");
         return;
       }
 
@@ -54,8 +52,6 @@ export default function OrderDetailActions({
           ? "تحویل سفارش ثبت شد."
           : newStatus === "لغو شده"
           ? "سفارش لغو شد."
-          : newStatus === "ارسال شده"
-          ? "وضعیت سفارش به ارسال شده تغییر کرد."
           : "سفارش تایید شد."
       );
 
@@ -85,13 +81,12 @@ export default function OrderDetailActions({
       const data = await res.json();
 
       if (!res.ok) {
-        toast.error(data.error || "ثبت درخواست پیک ناموفق بود.");
+        toast.error(data.error || "درخواست پیک ناموفق بود.");
         return;
       }
 
-      toast.success("درخواست پیک الوپیک ثبت شد.");
-
-      await updateStatus("ارسال شده");
+      toast.success("درخواست پیک ثبت شد. کد رهگیری: " + data.trackingCode);
+      router.refresh();
     } catch {
       toast.error("خطا در ارتباط با سرویس پیک");
     } finally {
@@ -104,11 +99,10 @@ export default function OrderDetailActions({
 
       {currentStatus === "جدید" && (
         <div className="flex gap-3">
-
           <button
             onClick={() => setShowTimeModal(true)}
             disabled={loading}
-            className="flex-1 bg-green-600 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-700 disabled:opacity-50"
+            className="flex-1 bg-green-600 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <CheckCircle size={20} />
             تایید سفارش
@@ -126,7 +120,6 @@ export default function OrderDetailActions({
             <XCircle size={20} />
             لغو
           </button>
-
         </div>
       )}
 
@@ -134,7 +127,7 @@ export default function OrderDetailActions({
         <button
           onClick={handleRequestCourier}
           disabled={loading}
-          className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 disabled:opacity-50"
+          className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <Bike size={22} />
           درخواست پیک با الوپیک
@@ -149,7 +142,7 @@ export default function OrderDetailActions({
             }
           }}
           disabled={loading}
-          className="w-full bg-emerald-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-emerald-700 disabled:opacity-50"
+          className="w-full bg-emerald-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <PackageCheck size={22} />
           ثبت تحویل سفارش
@@ -171,7 +164,6 @@ export default function OrderDetailActions({
             </div>
 
             <div className="flex items-center justify-between bg-slate-50 p-2 rounded-2xl mb-6 border border-slate-200">
-
               <button
                 onClick={() => setPrepTime((prev) => prev + 5)}
                 className="w-12 h-12 bg-white text-blue-600 rounded-xl flex items-center justify-center shadow-sm"
@@ -189,11 +181,9 @@ export default function OrderDetailActions({
               >
                 <Minus size={24} />
               </button>
-
             </div>
 
             <div className="flex gap-3">
-
               <button
                 onClick={handleConfirm}
                 disabled={loading}
@@ -209,7 +199,6 @@ export default function OrderDetailActions({
               >
                 انصراف
               </button>
-
             </div>
 
           </div>

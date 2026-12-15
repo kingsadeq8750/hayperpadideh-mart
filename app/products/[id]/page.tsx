@@ -7,9 +7,111 @@ import ProductViewTracker from "../../components/ProductViewTracker";
 import Link from "next/link";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import { Apple, ShoppingBasket, ChevronRight, Star } from "lucide-react";
+import {
+  Apple,
+  Beef,
+  ShoppingBasket,
+  ChevronRight,
+  Star,
+  Leaf,
+  GlassWater,
+  Droplets,
+  CupSoda,
+  Drumstick,
+  Fish,
+} from "lucide-react";
 import type { Metadata } from "next";
 import { auth } from "../../../auth";
+
+function getCategoryIcon(cat: string, name: string) {
+  if (cat === "میوه") {
+    return (
+      <Apple
+        size={120}
+        className="text-emerald-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  if (cat === "گوشت") {
+    if (name.includes("مرغ")) {
+      return (
+        <Drumstick
+          size={120}
+          className="text-orange-500 drop-shadow-md"
+          strokeWidth={1.5}
+        />
+      );
+    }
+
+    if (name.includes("ماهی")) {
+      return (
+        <Fish
+          size={120}
+          className="text-blue-500 drop-shadow-md"
+          strokeWidth={1.5}
+        />
+      );
+    }
+
+    return (
+      <Beef
+        size={120}
+        className="text-rose-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  if (cat === "سبزیجات" || cat === "سبزی") {
+    return (
+      <Leaf
+        size={120}
+        className="text-green-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  if (cat === "ترشیجات") {
+    return (
+      <GlassWater
+        size={120}
+        className="text-amber-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  if (cat === "عسل") {
+    return (
+      <Droplets
+        size={120}
+        className="text-yellow-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  if (cat === "آبمیوه") {
+    return (
+      <CupSoda
+        size={120}
+        className="text-orange-500 drop-shadow-md"
+        strokeWidth={1.5}
+      />
+    );
+  }
+
+  return (
+    <ShoppingBasket
+      size={120}
+      className="text-indigo-500 drop-shadow-md"
+      strokeWidth={1.5}
+    />
+  );
+}
 
 export async function generateMetadata({
   params,
@@ -105,18 +207,16 @@ export default async function ProductDetail({
 
             {product.image ? (
               <Image
-  src={product.image}
-  alt={product.name}
-  width={500}
-  height={500}
-  priority
-  unoptimized
-  className="w-full h-full object-cover rounded-xl"
-/>
-            ) : product.category === "میوه" ? (
-              <Apple size={120} className="text-green-500 opacity-80" />
+                src={product.image}
+                alt={product.name}
+                width={500}
+                height={500}
+                priority
+                unoptimized
+                className="w-full h-full object-cover rounded-xl"
+              />
             ) : (
-              <ShoppingBasket size={120} className="text-blue-500 opacity-80" />
+              getCategoryIcon(product.category, product.name)
             )}
 
             <div className="absolute top-4 left-4">

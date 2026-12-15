@@ -1,8 +1,19 @@
+
 "use client";
 
 import { useCart } from "../context/CartContext";
 import Link from "next/link";
-import { Trash2, Plus, Minus, ArrowLeft, ShoppingBasket, Apple, Beef, ArrowRight } from "lucide-react";
+import Image from "next/image";
+import {
+  Trash2,
+  Plus,
+  Minus,
+  ArrowLeft,
+  ShoppingBasket,
+  Apple,
+  Beef,
+  ArrowRight,
+} from "lucide-react";
 
 export default function CartPage() {
   const { cart, updateQuantity, removeFromCart, total, clearCart } = useCart();
@@ -14,7 +25,7 @@ export default function CartPage() {
   if (cart.length === 0) {
     return (
       <div className="min-h-[75vh] flex flex-col items-center justify-center p-6 relative overflow-hidden" dir="rtl">
-        
+
         {/* افکت‌های پس‌زمینه */}
         <div className="absolute top-20 right-10 text-6xl opacity-10 animate-bounce delay-100">🍎</div>
         <div className="absolute bottom-40 left-10 text-6xl opacity-10 animate-pulse">🥩</div>
@@ -24,14 +35,14 @@ export default function CartPage() {
           <div className="bg-gradient-to-br from-blue-100 to-indigo-100 p-8 rounded-full mb-6 shadow-inner border-4 border-white shadow-blue-50">
             <ShoppingBasket size={80} className="text-blue-500" strokeWidth={1.5} />
           </div>
-          
+
           <h1 className="text-2xl md:text-3xl font-black text-slate-800 mb-3">سبد خرید شما خالی است!</h1>
           <p className="text-slate-500 max-w-sm mb-8 leading-relaxed">
             به نظر می‌رسد هنوز محصولی انتخاب نکرده‌اید. می‌توانید از میان تازه‌ترین میوه‌ها و گوشت‌ها انتخاب کنید.
           </p>
-          
-          <Link 
-            href="/" 
+
+          <Link
+            href="/"
             className="bg-blue-600 text-white px-8 py-4 rounded-2xl font-bold hover:bg-blue-700 transition-all shadow-xl shadow-blue-200 flex items-center gap-2 hover:-translate-y-1"
           >
             شروع خرید
@@ -45,7 +56,7 @@ export default function CartPage() {
   // ================== بخش سبد خرید پر ==================
   return (
     <div className="max-w-4xl mx-auto p-4 md:p-8 pb-24" dir="rtl">
-      
+
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-2xl font-black text-slate-800">سبد خرید شما</h1>
         <button onClick={clearCart} className="text-sm text-red-500 font-bold hover:bg-red-50 px-3 py-1.5 rounded-lg transition-colors flex items-center gap-1">
@@ -55,14 +66,21 @@ export default function CartPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        
+
         <div className="lg:col-span-2 space-y-4">
           {cart.map((item) => (
             <div key={item.id} className="bg-white p-4 rounded-2xl shadow-sm border border-slate-100 flex gap-4 items-center transition-shadow hover:shadow-md">
-              
+
               <div className="w-20 h-20 bg-slate-50 rounded-xl flex-shrink-0 flex items-center justify-center overflow-hidden border border-slate-100">
                 {item.image ? (
-                  <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                  <Image
+                    src={item.image}
+                    alt={item.name}
+                    width={80}
+                    height={80}
+                    unoptimized
+                    className="w-full h-full object-cover"
+                  />
                 ) : item.category === "میوه" ? (
                   <Apple size={32} className="text-green-500" />
                 ) : item.category === "گوشت" ? (
@@ -93,7 +111,7 @@ export default function CartPage() {
         <div className="lg:col-span-1">
           <div className="bg-white p-6 rounded-2xl shadow-sm border border-slate-100 sticky top-6">
             <h2 className="font-bold text-slate-800 mb-4 pb-4 border-b border-slate-100">خلاصه سفارش</h2>
-            
+
             <div className="space-y-3 text-sm text-slate-600 mb-4">
               <div className="flex justify-between">
                 <span>مبلغ کالاها:</span>

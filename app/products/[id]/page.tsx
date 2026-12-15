@@ -5,6 +5,7 @@ import WishlistButton from "../../components/WishlistButton";
 import ReviewForm from "../../components/ReviewForm";
 import ProductViewTracker from "../../components/ProductViewTracker";
 import Link from "next/link";
+import Image from "next/image";
 import { notFound } from "next/navigation";
 import { Apple, ShoppingBasket, ChevronRight, Star } from "lucide-react";
 import type { Metadata } from "next";
@@ -103,9 +104,12 @@ export default async function ProductDetail({
           <div className="md:w-1/2 h-64 md:h-auto bg-gray-50 flex items-center justify-center relative p-8">
 
             {product.image ? (
-              <img
+              <Image
                 src={product.image}
                 alt={product.name}
+                width={500}
+                height={500}
+                priority
                 className="w-full h-full object-cover rounded-xl"
               />
             ) : product.category === "میوه" ? (

@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { auth } from "../../../../auth";
@@ -46,12 +47,16 @@ export async function PATCH(
     } = {};
 
     if (body.status !== undefined) {
-      if (typeof body.status !== "string" || !body.status.trim()) {
+      if (
+        typeof body.status !== "string" ||
+        !body.status.trim()
+      ) {
         return NextResponse.json(
           { error: "وضعیت سفارش نامعتبر است" },
           { status: 400 }
         );
       }
+
       data.status = body.status.trim();
     }
 
@@ -65,6 +70,7 @@ export async function PATCH(
           { status: 400 }
         );
       }
+
       data.preparationTime = body.preparationTime;
     }
 
@@ -78,6 +84,7 @@ export async function PATCH(
           { status: 400 }
         );
       }
+
       data.trackingCode = body.trackingCode;
     }
 
@@ -99,6 +106,22 @@ export async function PATCH(
       );
     }
 
+    // فقط مدیر کل می‌تواند وضعیت سفارش تحویل‌شده را اصلاح کند.
+    if (
+      oldOrder.status === "تحویل داده شده" &&
+      data.status !== undefined &&
+      data.status !== oldOrder.status &&
+      session.user.role !== "ADMIN"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "فقط مدیر کل اجازه اصلاح وضعیت سفارش تحویل‌شده را دارد.",
+        },
+        { status: 403 }
+      );
+    }
+
     const updatedOrder = await prisma.order.update({
       where: { id: orderId },
       data,
@@ -108,9 +131,15 @@ export async function PATCH(
       data.status !== undefined &&
       data.status !== oldOrder.status
     ) {
+      const isAdminCorrection =
+        oldOrder.status === "تحویل داده شده" &&
+        session.user.role === "ADMIN";
+
       await logAction(
         session.user.id,
-        "تغییر وضعیت سفارش",
+        isAdminCorrection
+          ? "اصلاح وضعیت سفارش تحویل‌شده توسط مدیر"
+          : "تغییر وضعیت سفارش",
         `سفارش #${orderId} از وضعیت "${oldOrder.status}" به "${data.status}" تغییر یافت.`
       );
 

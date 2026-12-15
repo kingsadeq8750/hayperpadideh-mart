@@ -204,6 +204,21 @@ export default async function AdminDashboard() {
         </Link>
 
         <Link
+          href="/admin/discounts"
+          className="flex items-center gap-3 bg-purple-600 text-white p-4 rounded-2xl shadow-lg shadow-purple-200 hover:bg-purple-700 transition-colors"
+        >
+          <TicketPercent size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              قوانین تخفیف خودکار
+            </h2>
+            <p className="text-purple-100 text-xs mt-1">
+              تخفیف بر اساس مبلغ خرید مشتری
+            </p>
+          </div>
+        </Link>
+
+        <Link
           href="/admin/transactions"
           className="flex items-center gap-3 bg-slate-700 text-white p-4 rounded-2xl shadow-lg shadow-slate-200 hover:bg-slate-800 transition-colors"
         >

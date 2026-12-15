@@ -1,3 +1,4 @@
+import Image from "next/image";
 import { prisma } from "../lib/prisma";
 import SearchBar from "./components/SearchBar";
 import Link from "next/link";
@@ -169,7 +170,20 @@ export default async function Home({
                 )}
 
                 <div className={`h-36 md:h-48 rounded-xl flex items-center justify-center relative mb-3 overflow-hidden ${!product.image ? getCategoryBg(product.category, product.name) : 'bg-slate-100'}`}>
-                  {product.image ? <img src={product.image} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" /> : getCategoryIcon(product.category, product.name)}
+                  
+                  {product.image ? (
+  <Image
+    src={product.image}
+    alt={product.name}
+    fill
+    unoptimized
+    sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 25vw"
+    className="object-cover group-hover:scale-110 transition-transform duration-500"
+  />
+) : (
+  getCategoryIcon(product.category, product.name)
+)}
+                  
                   <span className="absolute top-2 right-2 text-[10px] font-bold bg-white/90 backdrop-blur-md text-slate-700 px-2.5 py-1 rounded-full shadow-sm z-10">{product.category || "سایر"}</span>
                 </div>
                 <div className="flex-grow flex flex-col px-1">

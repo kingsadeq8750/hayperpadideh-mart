@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
       pointsUsed,
     } = body;
 
+    // ۱. بررسی اطلاعات اصلی سفارش
     if (
       !customerName ||
       !phone ||
@@ -35,9 +37,56 @@ export async function POST(request: Request) {
       );
     }
 
+    // ۲. اجبار به انتخاب موقعیت روی نقشه
+    if (
+      lat === null ||
+      lat === undefined ||
+      lat === "" ||
+      lng === null ||
+      lng === undefined ||
+      lng === ""
+    ) {
+      return NextResponse.json(
+        { error: "برای ثبت سفارش باید موقعیت خود را روی نقشه انتخاب کنید." },
+        { status: 400 }
+      );
+    }
+
+    const latitude = Number(lat);
+    const longitude = Number(lng);
+
+    if (
+      !Number.isFinite(latitude) ||
+      !Number.isFinite(longitude)
+    ) {
+      return NextResponse.json(
+        { error: "مختصات موقعیت انتخاب‌شده معتبر نیست." },
+        { status: 400 }
+      );
+    }
+
+    // ۳. بررسی محدوده مجاز ارسال تهران
+    // این محدوده با محدوده فعلی MapPicker هماهنگ است.
+    const isInsideTehran =
+      latitude >= 35.55 &&
+      latitude <= 35.82 &&
+      longitude >= 51.15 &&
+      longitude <= 51.65;
+
+    if (!isInsideTehran) {
+      return NextResponse.json(
+        {
+          error:
+            "در حال حاضر فقط سفارش‌های داخل محدوده ارسال تهران پذیرفته می‌شوند."
+        },
+        { status: 400 }
+      );
+    }
+
+    // ۴. ثبت سفارش و مدیریت موجودی در تراکنش
     const newOrder = await prisma.$transaction(async (tx) => {
 
-      // ۱. مدیریت امتیازهای کاربر
+      // مدیریت امتیازهای کاربر
       if (userId) {
         const user = await tx.user.findUnique({
           where: { id: userId },
@@ -80,7 +129,7 @@ export async function POST(request: Request) {
         }
       }
 
-      // ۲. بررسی و کاهش موجودی محصولات
+      // بررسی و کاهش موجودی محصولات
       for (const item of items) {
         const productId = Number(item.id);
         const quantity = Number(item.quantity);
@@ -106,7 +155,7 @@ export async function POST(request: Request) {
           throw new Error(`موجودی ${product.name} کافی نیست.`);
         }
 
-        // کاهش موجودی با شرط جلوگیری از موجودی منفی
+        // کاهش موجودی با جلوگیری از منفی شدن
         const updated = await tx.product.updateMany({
           where: {
             id: productId,
@@ -121,13 +170,13 @@ export async function POST(request: Request) {
           throw new Error(`موجودی ${product.name} کافی نیست.`);
         }
 
-        // ۳. ثبت سابقه خروج کالا
+        // ثبت سابقه خروج کالا
         await tx.inventoryLog.create({
           data: {
             productId,
             changeAmount: -quantity,
             type: "ORDER",
-            note: `خروج کالا بابت فروش سفارش`,
+            note: "خروج کالا بابت فروش سفارش",
           },
         });
 
@@ -145,7 +194,7 @@ export async function POST(request: Request) {
         }
       }
 
-      // ۴. ثبت نهایی سفارش
+      // ثبت نهایی سفارش
       return await tx.order.create({
         data: {
           customerName,
@@ -154,8 +203,8 @@ export async function POST(request: Request) {
           total: Number(total),
           items,
           userId: userId || null,
-          lat: lat != null ? Number(lat) : null,
-          lng: lng != null ? Number(lng) : null,
+          lat: latitude,
+          lng: longitude,
           discountAmount: Number(discountAmount || 0),
           couponCode: couponCode || null,
           customerNotes: customerNotes || null,
@@ -179,7 +228,7 @@ export async function POST(request: Request) {
   }
 }
 
-// ۵. دریافت لیست سفارش‌ها
+// دریافت لیست سفارش‌ها
 export async function GET() {
   try {
     const orders = await prisma.order.findMany({

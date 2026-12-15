@@ -9,9 +9,9 @@ export default function ProductViewTracker({
   productId: number;
 }) {
   useEffect(() => {
-    if (!productId || productId <= 0) return;
-
-    const controller = new AbortController();
+    if (!Number.isSafeInteger(productId) || productId <= 0) {
+      return;
+    }
 
     fetch("/api/track-view", {
       method: "POST",
@@ -19,11 +19,23 @@ export default function ProductViewTracker({
         "Content-Type": "application/json",
       },
       body: JSON.stringify({ productId }),
-      signal: controller.signal,
       keepalive: true,
-    }).catch(() => {});
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          console.error(
+            "ثبت بازدید ناموفق بود:",
+            response.status,
+            await response.text()
+          );
+          return;
+        }
 
-    return () => controller.abort();
+        console.log("بازدید محصول ثبت شد:", productId);
+      })
+      .catch((error) => {
+        console.error("خطای رهگیری بازدید:", error);
+      });
   }, [productId]);
 
   return null;

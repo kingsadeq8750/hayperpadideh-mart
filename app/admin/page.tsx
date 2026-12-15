@@ -2,6 +2,7 @@
 import { prisma } from "../../lib/prisma";
 import Link from "next/link";
 import AdminSalesChart from "../components/AdminSalesChart";
+
 import {
   Package,
   Shield,
@@ -11,7 +12,9 @@ import {
   Database,
   History,
   AlertTriangle,
+  Eye,
 } from "lucide-react";
+
 import { auth } from "../../auth";
 import { redirect } from "next/navigation";
 
@@ -21,7 +24,6 @@ export default async function AdminDashboard() {
   if (!session?.user) redirect("/login");
 
   if (session.user.role === "STAFF") redirect("/admin/orders");
-
   if (session.user.role !== "ADMIN") redirect("/");
 
   const totalProducts = await prisma.product.count();
@@ -57,6 +59,7 @@ export default async function AdminDashboard() {
   });
 
   const chartData = [];
+
   const daysMap = [
     "یکشنبه",
     "دوشنبه",
@@ -94,6 +97,7 @@ export default async function AdminDashboard() {
       </h1>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+
         <Link
           href="/admin/products"
           className="bg-white p-5 rounded-2xl shadow-sm border border-slate-100 hover:border-blue-300 transition-colors"
@@ -132,6 +136,7 @@ export default async function AdminDashboard() {
             {totalSales.toLocaleString("fa-IR")} ت
           </span>
         </div>
+
       </div>
 
       {lowStockCount > 0 && (
@@ -158,6 +163,7 @@ export default async function AdminDashboard() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
+
         <Link
           href="/admin/users"
           className="flex items-center gap-3 bg-indigo-600 text-white p-4 rounded-2xl shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-colors"
@@ -236,6 +242,22 @@ export default async function AdminDashboard() {
           </div>
         </Link>
 
+        {/* تحلیل رفتار کاربران */}
+        <Link
+          href="/admin/analytics"
+          className="flex items-center gap-3 bg-cyan-600 text-white p-4 rounded-2xl shadow-lg shadow-cyan-200 hover:bg-cyan-700 transition-colors"
+        >
+          <Eye size={24} />
+          <div>
+            <h2 className="font-bold text-lg">
+              تحلیل رفتار کاربران
+            </h2>
+            <p className="text-cyan-100 text-xs mt-1">
+              مشاهده پربازدیدترین محصولات
+            </p>
+          </div>
+        </Link>
+
         <Link
           href="/admin/backup"
           className="flex items-center gap-3 bg-gray-800 text-white p-4 rounded-2xl shadow-lg shadow-gray-300 hover:bg-gray-900 transition-colors"
@@ -255,15 +277,19 @@ export default async function AdminDashboard() {
         >
           <History size={24} />
           <div>
-            <h2 className="font-bold text-lg">تاریخچه فعالیت‌ها</h2>
+            <h2 className="font-bold text-lg">
+              تاریخچه فعالیت‌ها
+            </h2>
             <p className="text-slate-200 text-xs mt-1">
               مشاهده اقدامات مدیران
             </p>
           </div>
         </Link>
+
       </div>
 
       <AdminSalesChart data={chartData} />
+
     </div>
   );
 }

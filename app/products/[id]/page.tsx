@@ -105,13 +105,14 @@ export default async function ProductDetail({
 
             {product.image ? (
               <Image
-                src={product.image}
-                alt={product.name}
-                width={500}
-                height={500}
-                priority
-                className="w-full h-full object-cover rounded-xl"
-              />
+  src={product.image}
+  alt={product.name}
+  width={500}
+  height={500}
+  priority
+  unoptimized
+  className="w-full h-full object-cover rounded-xl"
+/>
             ) : product.category === "میوه" ? (
               <Apple size={120} className="text-green-500 opacity-80" />
             ) : (

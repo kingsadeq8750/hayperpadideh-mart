@@ -34,7 +34,17 @@ export default function OrderDetailActions({
     isTehran &&
     currentStatus !== "جدید" &&
     currentStatus !== "لغو شده" &&
-    currentStatus !== "تحویل داده شده";
+    currentStatus !== "تحویل داده شده" &&
+    currentStatus !== "ارسال شده";
+
+  const canMarkDelivered =
+    !loading &&
+    currentStatus !== "لغو شده" &&
+    currentStatus !== "تحویل داده شده" &&
+    (
+      (isTehran && currentStatus === "ارسال شده") ||
+      (!isTehran && currentStatus === "در حال آماده‌سازی")
+    );
 
   const updateStatus = async (newStatus: string, time?: string) => {
     setLoading(true);
@@ -42,7 +52,9 @@ export default function OrderDetailActions({
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({
           status: newStatus,
           preparationTime: time,
@@ -51,32 +63,42 @@ export default function OrderDetailActions({
 
       const data = await res.json();
 
-      if (res.ok) {
-        if (newStatus === "لغو شده") {
-          toast.success("سفارش لغو شد.");
-        } else if (newStatus === "تحویل داده شده") {
-          toast.success("تحویل سفارش با موفقیت ثبت شد.");
-        } else if (newStatus === "در حال آماده‌سازی") {
-          toast.success("سفارش تایید شد.");
-        } else {
-          toast.success("وضعیت سفارش به‌روزرسانی شد.");
-        }
-
-        router.push("/admin/orders?tab=reviewed");
-        router.refresh();
-      } else {
-        toast.error(`خطا: ${data.error || "ثبت تغییرات انجام نشد"}`);
+      if (!res.ok) {
+        toast.error(data.error || "ثبت تغییرات انجام نشد.");
+        return false;
       }
+
+      if (newStatus === "تحویل داده شده") {
+        toast.success("تحویل سفارش با موفقیت ثبت شد.");
+      } else if (newStatus === "لغو شده") {
+        toast.success("سفارش لغو شد.");
+      } else if (newStatus === "در حال آماده‌سازی") {
+        toast.success("سفارش تأیید شد.");
+      } else {
+        toast.success("وضعیت سفارش به‌روزرسانی شد.");
+      }
+
+      router.push("/admin/orders?tab=reviewed");
+      router.refresh();
+
+      return true;
     } catch {
       toast.error("خطای شبکه یا سرور");
+      return false;
     } finally {
       setLoading(false);
     }
   };
 
-  const handleConfirm = () => {
-    updateStatus("در حال آماده‌سازی", `${prepTime} دقیقه`);
-    setShowTimeModal(false);
+  const handleConfirm = async () => {
+    const success = await updateStatus(
+      "در حال آماده‌سازی",
+      `${prepTime} دقیقه`
+    );
+
+    if (success) {
+      setShowTimeModal(false);
+    }
   };
 
   const handleRequestCourier = async () => {
@@ -85,23 +107,59 @@ export default function OrderDetailActions({
     try {
       const res = await fetch("/api/delivery", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+        },
         body: JSON.stringify({ orderId }),
       });
 
       const data = await res.json();
 
-      if (res.ok) {
-        toast.success("پیک الوپیک ثبت شد");
-        await updateStatus("ارسال شده");
-      } else {
-        toast.error(data.error || "ثبت درخواست پیک ناموفق بود");
+      if (!res.ok) {
+        toast.error(data.error || "ثبت درخواست پیک ناموفق بود.");
+        return;
       }
+
+      toast.success("درخواست پیک الوپیک ثبت شد.");
+
+      const updateRes = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          status: "ارسال شده",
+        }),
+      });
+
+      const updateData = await updateRes.json();
+
+      if (!updateRes.ok) {
+        toast.error(
+          updateData.error || "درخواست پیک ثبت شد، اما تغییر وضعیت سفارش ناموفق بود."
+        );
+        return;
+      }
+
+      router.push("/admin/orders?tab=reviewed");
+      router.refresh();
     } catch {
-      toast.error("خطای شبکه");
+      toast.error("خطای شبکه یا سرور");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDelivered = async () => {
+    if (
+      !confirm(
+        "آیا مطمئن هستید سفارش واقعاً به مشتری تحویل داده شده است؟"
+      )
+    ) {
+      return;
+    }
+
+    await updateStatus("تحویل داده شده");
   };
 
   return (
@@ -136,24 +194,16 @@ export default function OrderDetailActions({
         <button
           onClick={handleRequestCourier}
           disabled={loading}
-          className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 shadow-lg shadow-indigo-200 mt-4 disabled:opacity-50"
+          className="w-full bg-indigo-600 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 shadow-lg shadow-indigo-200 disabled:opacity-50"
         >
           <Bike size={22} />
           درخواست پیک با الوپیک
         </button>
       )}
 
-      {currentStatus === "ارسال شده" && (
+      {canMarkDelivered && (
         <button
-          onClick={() => {
-            if (
-              confirm(
-                "آیا مطمئن هستید سفارش به مشتری تحویل داده شده است؟"
-              )
-            ) {
-              updateStatus("تحویل داده شده");
-            }
-          }}
+          onClick={handleDelivered}
           disabled={loading}
           className="w-full bg-green-700 text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-green-800 shadow-lg shadow-green-200 disabled:opacity-50"
         >
@@ -211,6 +261,7 @@ export default function OrderDetailActions({
 
               <button
                 onClick={() => setShowTimeModal(false)}
+                disabled={loading}
                 className="px-6 bg-slate-100 text-slate-600 rounded-xl font-bold hover:bg-slate-200"
               >
                 انصراف

@@ -7,20 +7,17 @@
       "namespace": "android_app",
       "package_name": "app.vercel.hayperpadideh_mart_new.twa",
       "sha256_cert_fingerprints": [
-        "5D:B2:62:ED:B4:A0:97:D1:94:C6:8B:50:EA:45:BA:67:D3:84:D2:3F:CC:54:B5:7F:BB:83:08:18:16:BC:D2:12"
+        "E9:DD:D2:88:81:01:3A:20:41:62:5E:61:E3:7B:85:68:A6:7A:64:58:C0:BD:50:82:1B:ED:8E:3F:28:BB:6F:29"
       ]
     }
   },
   {
     "relation": [
-      "delegate_permission/common.handle_all_urls"
+      "check_validation"
     ],
     "target": {
       "namespace": "cafebazaar_twa",
-      "package_name": "app.vercel.hayperpadideh_mart_new.twa",
-      "sha256_cert_fingerprints": [
-        "5D:B2:62:ED:B4:A0:97:D1:94:C6:8B:50:EA:45:BA:67:D3:84:D2:3F:CC:54:B5:7F:BB:83:08:18:16:BC:D2:12"
-      ]
+      "package_name": "app.vercel.hayperpadideh_mart_new.twa"
     }
   }
 ]

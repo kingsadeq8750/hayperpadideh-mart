@@ -1,6 +1,8 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "app.vercel.hayperpadideh_mart_new.twa",
@@ -10,10 +12,15 @@
     }
   },
   {
-    "relation": ["check_validation"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "cafebazaar_twa",
-      "package_name": "app.vercel.hayperpadideh_mart_new.twa"
+      "package_name": "app.vercel.hayperpadideh_mart_new.twa",
+      "sha256_cert_fingerprints": [
+        "5D:B2:62:ED:B4:A0:97:D1:94:C6:8B:50:EA:45:BA:67:D3:84:D2:3F:CC:54:B5:7F:BB:83:08:18:16:BC:D2:12"
+      ]
     }
   }
 ]

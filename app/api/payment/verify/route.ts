@@ -1,41 +1,232 @@
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
+type VerifyRequest = {
+  authority?: unknown;
+  orderId?: unknown;
+  status?: unknown;
+};
+
+type ZarinpalResponse = {
+  data?: {
+    code?: number;
+    ref_id?: string | number;
+  };
+};
+
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { authority, orderId } = body;
+    const body = (await request.json()) as VerifyRequest;
 
-    // ۱. دریافت اطلاعات سفارش از دیتابیس برای گرفتن مبلغ
-    const order = await prisma.order.findUnique({ where: { id: Number(orderId) } });
-    if (!order) return NextResponse.json({ error: "سفارش یافت نشد" }, { status: 404 });
+    const orderId = Number(body.orderId);
+    const authority = body.authority;
+    const callbackStatus = body.status;
 
-    // ۲. تماس با زرین‌پال برای تایید
-    const ZARINPAL_VERIFY_URL = "https://sandbox.zarinpal.com/pg/v4/payment/verify.json";
-    
-    const res = await fetch(ZARINPAL_VERIFY_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        merchant_id: "00000000-0000-0000-0000-000000000000",
-        amount: order.total * 10,
-        authority: authority,
-      }),
+    if (
+      !Number.isSafeInteger(orderId) ||
+      orderId <= 0 ||
+      typeof authority !== "string" ||
+      authority.length < 1 ||
+      authority.length > 100 ||
+      !["OK", "NOK"].includes(String(callbackStatus))
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات بازگشت از درگاه معتبر نیست." },
+        { status: 400 }
+      );
+    }
+
+    const transaction = await prisma.transaction.findFirst({
+      where: {
+        orderId,
+        authority,
+        gateway: "ZARINPAL",
+      },
+      include: {
+        order: true,
+      },
     });
 
-    const data = await res.json();
-
-    // ۳. اگر کد ۱۰۰ یا ۱۰۱ بود (یعنی موفق)
-    if (data.data && (data.data.code === 100 || data.data.code === 101)) {
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { status: "پرداخت شده - در حال آماده‌سازی" },
-      });
-      return NextResponse.json({ success: true }, { status: 200 });
-    } else {
-      return NextResponse.json({ error: "تایید پرداخت ناموفق" }, { status: 400 });
+    if (!transaction) {
+      return NextResponse.json(
+        { error: "تراکنش معتبر برای این سفارش پیدا نشد." },
+        { status: 404 }
+      );
     }
+
+    const order = transaction.order;
+
+    if (
+      order.paymentMethod !== "ONLINE" ||
+      transaction.amount <= 0 ||
+      transaction.amount !== order.total
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات سفارش و تراکنش با یکدیگر مطابقت ندارند." },
+        { status: 400 }
+      );
+    }
+
+    // درخواست تکراری پس از ثبت موفق پرداخت
+    if (
+      order.paymentStatus === "PAID" &&
+      transaction.status === "VERIFIED"
+    ) {
+      return NextResponse.json(
+        { success: true, alreadyVerified: true },
+        { status: 200 }
+      );
+    }
+
+    if (
+      order.paymentStatus !== "PENDING" ||
+      transaction.status !== "PENDING"
+    ) {
+      return NextResponse.json(
+        { error: "وضعیت این سفارش اجازه تأیید پرداخت را نمی‌دهد." },
+        { status: 409 }
+      );
+    }
+
+    // پارامتر NOK از مرورگر قابل جعل است.
+    // بنابراین به‌تنهایی مجوز لغو سفارش یا آزادسازی موجودی نیست.
+    if (callbackStatus === "NOK") {
+      return NextResponse.json(
+        {
+          success: false,
+          pending: true,
+          message: "پرداخت هنوز از سمت درگاه تأیید نشده است.",
+        },
+        { status: 202 }
+      );
+    }
+
+    const merchantId = process.env.ZARINPAL_MERCHANT_ID;
+
+    if (!merchantId) {
+      console.error("ZARINPAL MERCHANT ID IS NOT CONFIGURED");
+
+      return NextResponse.json(
+        { error: "تنظیمات درگاه پرداخت کامل نیست." },
+        { status: 500 }
+      );
+    }
+
+    const response = await fetch(
+      "https://sandbox.zarinpal.com/pg/v4/payment/verify.json",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify({
+          merchant_id: merchantId,
+          amount: transaction.amount * 10,
+          authority,
+        }),
+        cache: "no-store",
+      }
+    );
+
+    if (!response.ok) {
+      console.error("ZARINPAL VERIFY HTTP ERROR:", response.status);
+
+      return NextResponse.json(
+        {
+          pending: true,
+          error: "ارتباط با درگاه برقرار نشد؛ وضعیت پرداخت هنوز مشخص نیست.",
+        },
+        { status: 502 }
+      );
+    }
+
+    const gatewayData =
+      (await response.json()) as ZarinpalResponse;
+
+    const gatewayCode = gatewayData?.data?.code;
+    const refId = gatewayData?.data?.ref_id;
+
+    if (
+      (gatewayCode !== 100 && gatewayCode !== 101) ||
+      (typeof refId !== "string" && typeof refId !== "number")
+    ) {
+      return NextResponse.json(
+        {
+          pending: true,
+          error: "درگاه پرداخت را تأیید نکرد؛ سفارش فعلاً در انتظار بررسی است.",
+        },
+        { status: 202 }
+      );
+    }
+
+    // ثبت موفقیت تراکنش و سفارش در یک عملیات اتمیک
+    await prisma.$transaction(async (tx) => {
+      const transactionUpdate = await tx.transaction.updateMany({
+        where: {
+          id: transaction.id,
+          orderId,
+          authority,
+          gateway: "ZARINPAL",
+          amount: order.total,
+          status: "PENDING",
+        },
+        data: {
+          status: "VERIFIED",
+          refId: String(refId),
+        },
+      });
+
+      if (transactionUpdate.count !== 1) {
+        const latestTransaction = await tx.transaction.findUnique({
+          where: { id: transaction.id },
+        });
+
+        const latestOrder = await tx.order.findUnique({
+          where: { id: orderId },
+        });
+
+        if (
+          latestTransaction?.status === "VERIFIED" &&
+          latestOrder?.paymentStatus === "PAID"
+        ) {
+          return;
+        }
+
+        throw new Error("TRANSACTION_STATE_CHANGED");
+      }
+
+      const orderUpdate = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          paymentMethod: "ONLINE",
+          paymentStatus: "PENDING",
+          total: transaction.amount,
+        },
+        data: {
+          paymentStatus: "PAID",
+          status: "پرداخت شده - در حال آماده‌سازی",
+          stockReserved: false,
+          reservationExpiresAt: null,
+          paymentTokenHash: null,
+        },
+      });
+
+      if (orderUpdate.count !== 1) {
+        throw new Error("ORDER_STATE_CHANGED");
+      }
+    });
+
+    return NextResponse.json(
+      { success: true },
+      { status: 200 }
+    );
   } catch (error) {
-    return NextResponse.json({ error: "خطای سرور" }, { status: 500 });
+    console.error("PAYMENT VERIFY ERROR:", error);
+
+    return NextResponse.json(
+      { error: "خطا در بررسی و ثبت نتیجه پرداخت." },
+      { status: 500 }
+    );
   }
 }

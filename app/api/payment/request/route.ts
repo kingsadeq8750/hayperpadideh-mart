@@ -1,9 +1,25 @@
 
 import { NextResponse } from "next/server";
 import { createHash } from "node:crypto";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../lib/prisma";
 
+type ZarinpalRequestResponse = {
+  data?: {
+    code?: number;
+    authority?: string;
+  };
+};
+
+const ZARINPAL_REQUEST_URL =
+  "https://sandbox.zarinpal.com/pg/v4/payment/request.json";
+
+const ZARINPAL_START_PAY_URL =
+  "https://sandbox.zarinpal.com/pg/StartPay";
+
 export async function POST(request: Request) {
+  let requestingTransactionId: number | null = null;
+
   try {
     const body = await request.json();
 
@@ -41,6 +57,16 @@ export async function POST(request: Request) {
     } catch {
       return NextResponse.json(
         { error: "آدرس سایت در تنظیمات معتبر نیست." },
+        { status: 500 }
+      );
+    }
+
+    if (
+      baseUrl.protocol !== "https:" &&
+      baseUrl.protocol !== "http:"
+    ) {
+      return NextResponse.json(
+        { error: "پروتکل آدرس سایت معتبر نیست." },
         { status: 500 }
       );
     }
@@ -93,50 +119,146 @@ export async function POST(request: Request) {
       );
     }
 
-    // اگر برای این سفارش تراکنش در انتظار وجود دارد،
-    // همان لینک پرداخت دوباره استفاده می‌شود.
-    const existingTransaction = await prisma.transaction.findFirst({
-      where: {
-        orderId: order.id,
-        status: "PENDING",
-        authority: { not: null },
-      },
-      orderBy: { createdAt: "desc" },
-      select: { authority: true },
-    });
+    /*
+     * مرحله اول:
+     * بررسی تراکنش‌های قبلی و ایجاد قفل REQUESTING
+     * در یک تراکنش Serializable.
+     */
+    let lockResult:
+      | { type: "existing"; authority: string }
+      | { type: "locked"; transactionId: number }
+      | { type: "busy" };
 
-    if (existingTransaction?.authority) {
+    try {
+      lockResult = await prisma.$transaction(
+        async (tx) => {
+          const latestTransaction =
+            await tx.transaction.findFirst({
+              where: {
+                orderId: order.id,
+                gateway: "ZARINPAL",
+              },
+              orderBy: {
+                createdAt: "desc",
+              },
+            });
+
+          // استفاده مجدد از پرداخت قبلی معتبر
+          if (
+            latestTransaction &&
+            latestTransaction.status === "PENDING" &&
+            latestTransaction.authority &&
+            latestTransaction.amount === order.total
+          ) {
+            return {
+              type: "existing" as const,
+              authority: latestTransaction.authority,
+            };
+          }
+
+          // اگر درخواست دیگری در حال ساخت باشد،
+          // اجازه ساخت درخواست دوم داده نمی‌شود.
+          if (
+            latestTransaction &&
+            latestTransaction.status === "REQUESTING"
+          ) {
+            return { type: "busy" as const };
+          }
+
+          // ساخت رکورد موقت برای جلوگیری از درخواست هم‌زمان
+          const newTransaction = await tx.transaction.create({
+            data: {
+              orderId: order.id,
+              amount: order.total,
+              status: "REQUESTING",
+              gateway: "ZARINPAL",
+              authority: null,
+            },
+          });
+
+          return {
+            type: "locked" as const,
+            transactionId: newTransaction.id,
+          };
+        },
+        {
+          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+        }
+      );
+    } catch (error) {
+      console.error("PAYMENT REQUEST LOCK ERROR:", error);
+
       return NextResponse.json(
         {
-          url: `https://sandbox.zarinpal.com/pg/StartPay/${existingTransaction.authority}`,
+          error:
+            "درخواست پرداخت دیگری در حال پردازش است. کمی بعد دوباره تلاش کنید.",
+        },
+        { status: 409 }
+      );
+    }
+
+    if (lockResult.type === "existing") {
+      return NextResponse.json(
+        {
+          url: `${ZARINPAL_START_PAY_URL}/${encodeURIComponent(
+            lockResult.authority
+          )}`,
         },
         { status: 200 }
       );
     }
 
+    if (lockResult.type === "busy") {
+      return NextResponse.json(
+        {
+          error:
+            "درخواست پرداخت قبلی هنوز در حال پردازش است. لطفاً کمی بعد تلاش کنید.",
+        },
+        { status: 409 }
+      );
+    }
+
+    requestingTransactionId = lockResult.transactionId;
+
+    /*
+     * مرحله دوم:
+     * ارسال درخواست به زرین‌پال خارج از تراکنش دیتابیس.
+     */
+
     const callbackUrl = new URL("/payment/callback", baseUrl);
     callbackUrl.searchParams.set("orderId", String(order.id));
 
-    const response = await fetch(
-      "https://sandbox.zarinpal.com/pg/v4/payment/request.json",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          merchant_id: merchantId,
-          amount: order.total * 10,
-          callback_url: callbackUrl.toString(),
-          description: `سفارش ${order.id} هایپر پدیده`,
-        }),
-        cache: "no-store",
-      }
-    );
+    const response = await fetch(ZARINPAL_REQUEST_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        merchant_id: merchantId,
+        amount: order.total * 10,
+        callback_url: callbackUrl.toString(),
+        description: `سفارش ${order.id} هایپر پدیده`,
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(20000),
+    });
 
     if (!response.ok) {
-      console.error("ZARINPAL REQUEST HTTP ERROR:", response.status);
+      console.error(
+        "ZARINPAL REQUEST HTTP ERROR:",
+        response.status
+      );
+
+      await prisma.transaction.updateMany({
+        where: {
+          id: requestingTransactionId,
+          status: "REQUESTING",
+        },
+        data: {
+          status: "FAILED",
+        },
+      });
 
       return NextResponse.json(
         { error: "ارتباط با درگاه پرداخت ناموفق بود." },
@@ -144,14 +266,28 @@ export async function POST(request: Request) {
       );
     }
 
-    const data = await response.json();
+    const data =
+      (await response.json()) as ZarinpalRequestResponse;
 
     if (
       data?.data?.code !== 100 ||
       typeof data?.data?.authority !== "string" ||
       !data.data.authority
     ) {
-      console.error("ZARINPAL REQUEST FAILED:", data?.data?.code);
+      console.error(
+        "ZARINPAL REQUEST FAILED:",
+        data?.data?.code
+      );
+
+      await prisma.transaction.updateMany({
+        where: {
+          id: requestingTransactionId,
+          status: "REQUESTING",
+        },
+        data: {
+          status: "FAILED",
+        },
+      });
 
       return NextResponse.json(
         { error: "درگاه پرداخت نتوانست درخواست را ثبت کند." },
@@ -161,27 +297,68 @@ export async function POST(request: Request) {
 
     const authority = data.data.authority;
 
-    await prisma.transaction.create({
-      data: {
-        orderId: order.id,
-        amount: order.total,
-        status: "PENDING",
-        authority,
-        gateway: "ZARINPAL",
-      },
-    });
+    /*
+     * مرحله سوم:
+     * تبدیل وضعیت REQUESTING به PENDING
+     * و ذخیره authority دریافتی از زرین‌پال.
+     */
+
+    const transactionUpdate =
+      await prisma.transaction.updateMany({
+        where: {
+          id: requestingTransactionId,
+          orderId: order.id,
+          gateway: "ZARINPAL",
+          amount: order.total,
+          status: "REQUESTING",
+          authority: null,
+        },
+        data: {
+          status: "PENDING",
+          authority,
+        },
+      });
+
+    if (transactionUpdate.count !== 1) {
+      console.error(
+        "PAYMENT TRANSACTION STATE UPDATE FAILED:",
+        requestingTransactionId
+      );
+
+      return NextResponse.json(
+        {
+          error:
+            "درخواست پرداخت ثبت شد، اما ذخیره وضعیت آن کامل نشد. برای جلوگیری از پرداخت تکراری، دوباره درخواست ندهید.",
+        },
+        { status: 500 }
+      );
+    }
+
+    requestingTransactionId = null;
 
     return NextResponse.json(
       {
-        url: `https://sandbox.zarinpal.com/pg/StartPay/${authority}`,
+        url: `${ZARINPAL_START_PAY_URL}/${encodeURIComponent(
+          authority
+        )}`,
       },
       { status: 200 }
     );
   } catch (error) {
     console.error("PAYMENT REQUEST ERROR:", error);
 
+    /*
+     * در خطای نامشخص شبکه، رکورد REQUESTING را
+     * عمداً آزاد نمی‌کنیم؛ ممکن است زرین‌پال درخواست
+     * را دریافت کرده باشد و آزادسازی قفل باعث
+     * ایجاد پرداخت تکراری شود.
+     */
+
     return NextResponse.json(
-      { error: "خطای داخلی در ایجاد درخواست پرداخت." },
+      {
+        error:
+          "خطا در ایجاد درخواست پرداخت. وضعیت درخواست باید بررسی شود.",
+      },
       { status: 500 }
     );
   }

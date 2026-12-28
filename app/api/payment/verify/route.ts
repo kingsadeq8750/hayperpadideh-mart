@@ -59,19 +59,17 @@ export async function POST(request: Request) {
 
     if (
       order.paymentMethod !== "ONLINE" ||
-      !order.stockReserved ||
       transaction.amount <= 0 ||
       transaction.amount !== order.total
     ) {
       return NextResponse.json(
-        {
-          error: "اطلاعات سفارش، رزرو موجودی و تراکنش معتبر نیست.",
-        },
+        { error: "اطلاعات سفارش و تراکنش معتبر نیست." },
         { status: 400 }
       );
     }
 
-    // جلوگیری از تأیید دوباره پرداخت
+    // پرداختی که قبلاً در دیتابیس ثبت شده است.
+    // این کنترل باید قبل از بررسی stockReserved باشد.
     if (
       order.paymentStatus === "PAID" &&
       transaction.status === "VERIFIED"
@@ -87,15 +85,19 @@ export async function POST(request: Request) {
       transaction.status !== "PENDING"
     ) {
       return NextResponse.json(
-        {
-          error: "وضعیت این سفارش اجازه تأیید پرداخت را نمی‌دهد.",
-        },
+        { error: "وضعیت سفارش اجازه تأیید پرداخت را نمی‌دهد." },
         { status: 409 }
       );
     }
 
-    // مقدار NOK از مرورگر قابل جعل است؛
-    // بنابراین به‌تنهایی سفارش را لغو نمی‌کنیم.
+    if (!order.stockReserved) {
+      return NextResponse.json(
+        { error: "رزرو موجودی این سفارش معتبر نیست." },
+        { status: 409 }
+      );
+    }
+
+    // نتیجه NOK به‌تنهایی قابل اعتماد نیست.
     if (callbackStatus === "NOK") {
       return NextResponse.json(
         {
@@ -144,7 +146,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           pending: true,
-          error: "ارتباط با درگاه برقرار نشد؛ وضعیت پرداخت هنوز مشخص نیست.",
+          error: "ارتباط با درگاه برقرار نشد؛ وضعیت پرداخت مشخص نیست.",
         },
         { status: 502 }
       );
@@ -164,13 +166,12 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           pending: true,
-          error: "درگاه پرداخت را تأیید نکرد؛ سفارش فعلاً در انتظار بررسی است.",
+          error: "درگاه پرداخت را تأیید نکرد؛ سفارش در انتظار بررسی است.",
         },
         { status: 202 }
       );
     }
 
-    // ثبت موفقیت سفارش و تراکنش به‌صورت اتمیک
     await prisma.$transaction(async (tx) => {
       const transactionUpdate =
         await tx.transaction.updateMany({

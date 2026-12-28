@@ -1,72 +1,104 @@
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../lib/prisma";
+import { auth } from "../../../auth";
+
+class OrderValidationError extends Error {}
 
 export async function POST(request: Request) {
   try {
     const body = await request.json();
 
-    const {
-      customerName,
-      phone,
-      address,
-      total,
-      items,
-      userId,
-      lat,
-      lng,
-      discountAmount,
-      couponCode,
-      customerNotes,
-      pointsUsed,
-    } = body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      throw new OrderValidationError("اطلاعات سفارش معتبر نیست.");
+    }
 
-    // ۱. بررسی اطلاعات اصلی سفارش
+    const session = await auth();
+    const authenticatedUserId = session?.user?.id || null;
+
+    const customerName =
+      typeof body.customerName === "string"
+        ? body.customerName.trim()
+        : "";
+
+    const phone =
+      typeof body.phone === "string"
+        ? body.phone.trim()
+        : "";
+
+    const address =
+      typeof body.address === "string"
+        ? body.address.trim()
+        : "";
+
+    const customerNotes =
+      typeof body.customerNotes === "string"
+        ? body.customerNotes.trim()
+        : "";
+
+    const paymentMethod =
+      typeof body.paymentMethod === "string"
+        ? body.paymentMethod.toUpperCase()
+        : "";
+
     if (
-      !customerName ||
-      !phone ||
-      !address ||
-      !Array.isArray(items) ||
-      items.length === 0 ||
-      !Number.isFinite(Number(total)) ||
-      Number(total) < 0
+      customerName.length < 2 ||
+      customerName.length > 100 ||
+      phone.length < 7 ||
+      phone.length > 20 ||
+      !/^[0-9۰-۹+\-\s()]+$/.test(phone) ||
+      address.length < 5 ||
+      address.length > 1000 ||
+      customerNotes.length > 1000
     ) {
-      return NextResponse.json(
-        { error: "اطلاعات سفارش معتبر نیست." },
-        { status: 400 }
+      throw new OrderValidationError(
+        "نام، شماره تماس یا آدرس معتبر نیست."
       );
     }
 
-    // ۲. اجبار به انتخاب موقعیت روی نقشه
-    if (
-      lat === null ||
-      lat === undefined ||
-      lat === "" ||
-      lng === null ||
-      lng === undefined ||
-      lng === ""
-    ) {
-      return NextResponse.json(
-        { error: "برای ثبت سفارش باید موقعیت خود را روی نقشه انتخاب کنید." },
-        { status: 400 }
+    if (!["CASH", "ONLINE"].includes(paymentMethod)) {
+      throw new OrderValidationError(
+        "روش پرداخت معتبر نیست."
       );
     }
 
-    const latitude = Number(lat);
-    const longitude = Number(lng);
+    if (
+      !Array.isArray(body.items) ||
+      body.items.length === 0 ||
+      body.items.length > 100
+    ) {
+      throw new OrderValidationError(
+        "سبد خرید معتبر نیست."
+      );
+    }
+
+    // اعتبارسنجی موقعیت جغرافیایی
+    if (
+      body.lat === null ||
+      body.lat === undefined ||
+      body.lat === "" ||
+      body.lng === null ||
+      body.lng === undefined ||
+      body.lng === ""
+    ) {
+      throw new OrderValidationError(
+        "برای ثبت سفارش باید موقعیت خود را روی نقشه انتخاب کنید."
+      );
+    }
+
+    const latitude = Number(body.lat);
+    const longitude = Number(body.lng);
 
     if (
       !Number.isFinite(latitude) ||
       !Number.isFinite(longitude)
     ) {
-      return NextResponse.json(
-        { error: "مختصات موقعیت انتخاب‌شده معتبر نیست." },
-        { status: 400 }
+      throw new OrderValidationError(
+        "مختصات موقعیت انتخاب‌شده معتبر نیست."
       );
     }
 
-    // ۳. بررسی محدوده مجاز ارسال تهران
-    // این محدوده با محدوده فعلی MapPicker هماهنگ است.
     const isInsideTehran =
       latitude >= 35.55 &&
       latitude <= 35.82 &&
@@ -74,91 +106,239 @@ export async function POST(request: Request) {
       longitude <= 51.65;
 
     if (!isInsideTehran) {
-      return NextResponse.json(
-        {
-          error:
-            "در حال حاضر فقط سفارش‌های داخل محدوده ارسال تهران پذیرفته می‌شوند."
-        },
-        { status: 400 }
+      throw new OrderValidationError(
+        "در حال حاضر فقط سفارش‌های داخل محدوده ارسال تهران پذیرفته می‌شوند."
       );
     }
 
-    // ۴. ثبت سفارش و مدیریت موجودی در تراکنش
-    const newOrder = await prisma.$transaction(async (tx) => {
+    // فقط شناسه و تعداد از مرورگر پذیرفته می‌شود.
+    // قیمت و مشخصات محصولات از دیتابیس خوانده می‌شوند.
+    const requestedQuantities = new Map<number, number>();
 
-      // مدیریت امتیازهای کاربر
-      if (userId) {
-        const user = await tx.user.findUnique({
-          where: { id: userId },
-        });
+    for (const item of body.items) {
+      const productId = Number(item?.id);
+      const quantity = Number(item?.quantity);
 
-        const usedPoints = Number(pointsUsed || 0);
-
-        if (
-          !Number.isInteger(usedPoints) ||
-          usedPoints < 0
-        ) {
-          throw new Error("مقدار امتیاز مصرفی معتبر نیست.");
-        }
-
-        if (usedPoints > 0) {
-          if (!user || user.points < usedPoints) {
-            throw new Error("امتیاز کافی برای استفاده ندارید.");
-          }
-
-          await tx.user.update({
-            where: { id: userId },
-            data: {
-              points: { decrement: usedPoints },
-            },
-          });
-        }
-
-        // هر ۱۰ هزار تومان = یک امتیاز
-        const earnedPoints = Math.floor(
-          Number(total) / 10000
+      if (
+        !Number.isSafeInteger(productId) ||
+        productId <= 0 ||
+        !Number.isSafeInteger(quantity) ||
+        quantity <= 0 ||
+        quantity > 1000
+      ) {
+        throw new OrderValidationError(
+          "شناسه محصول یا تعداد آن معتبر نیست."
         );
-
-        if (earnedPoints > 0) {
-          await tx.user.update({
-            where: { id: userId },
-            data: {
-              points: { increment: earnedPoints },
-            },
-          });
-        }
       }
 
-      // بررسی و کاهش موجودی محصولات
-      for (const item of items) {
-        const productId = Number(item.id);
-        const quantity = Number(item.quantity);
+      const previousQuantity =
+        requestedQuantities.get(productId) || 0;
 
-        if (
-          !Number.isInteger(productId) ||
-          productId <= 0 ||
-          !Number.isInteger(quantity) ||
-          quantity <= 0
-        ) {
-          throw new Error("اطلاعات محصول یا تعداد آن معتبر نیست.");
+      const newQuantity = previousQuantity + quantity;
+
+      if (!Number.isSafeInteger(newQuantity) || newQuantity > 1000) {
+        throw new OrderValidationError(
+          "تعداد درخواستی محصول بیش از حد مجاز است."
+        );
+      }
+
+      requestedQuantities.set(productId, newQuantity);
+    }
+
+    const productIds = Array.from(requestedQuantities.keys());
+
+    const couponCode =
+      typeof body.couponCode === "string"
+        ? body.couponCode.trim().toUpperCase()
+        : "";
+
+    if (couponCode.length > 50) {
+      throw new OrderValidationError(
+        "کد تخفیف معتبر نیست."
+      );
+    }
+
+    const requestedPoints =
+      body.pointsUsed === undefined
+        ? 0
+        : Number(body.pointsUsed);
+
+    if (
+      !Number.isSafeInteger(requestedPoints) ||
+      requestedPoints < 0
+    ) {
+      throw new OrderValidationError(
+        "مقدار امتیاز مصرفی معتبر نیست."
+      );
+    }
+
+    if (!authenticatedUserId && requestedPoints > 0) {
+      throw new OrderValidationError(
+        "برای استفاده از امتیاز باید وارد حساب کاربری شوید."
+      );
+    }
+
+    const newOrder = await prisma.$transaction(async (tx) => {
+      const products = await tx.product.findMany({
+        where: {
+          id: { in: productIds },
+        },
+      });
+
+      if (products.length !== productIds.length) {
+        throw new OrderValidationError(
+          "یک یا چند محصول در فروشگاه وجود ندارند."
+        );
+      }
+
+      const productMap = new Map(
+        products.map((product) => [product.id, product])
+      );
+
+      const normalizedItems: {
+        id: number;
+        name: string;
+        price: number;
+        image: string | null;
+        category: string;
+        quantity: number;
+      }[] = [];
+
+      let subtotal = 0;
+
+      for (const [productId, quantity] of requestedQuantities) {
+        const product = productMap.get(productId);
+
+        if (!product || !product.isActive) {
+          throw new OrderValidationError(
+            "یکی از محصولات انتخاب‌شده در حال حاضر قابل سفارش نیست."
+          );
         }
 
-        const product = await tx.product.findUnique({
-          where: { id: productId },
-        });
-
-        if (!product) {
-          throw new Error(`محصول ${item.name} یافت نشد.`);
+        if (
+          !Number.isSafeInteger(product.price) ||
+          product.price <= 0
+        ) {
+          throw new OrderValidationError(
+            `قیمت محصول ${product.name} معتبر نیست.`
+          );
         }
 
         if (product.stock < quantity) {
-          throw new Error(`موجودی ${product.name} کافی نیست.`);
+          throw new OrderValidationError(
+            `موجودی محصول ${product.name} کافی نیست.`
+          );
         }
 
-        // کاهش موجودی با جلوگیری از منفی شدن
+        const itemTotal = product.price * quantity;
+
+        if (!Number.isSafeInteger(itemTotal)) {
+          throw new OrderValidationError(
+            "مبلغ سفارش بیش از حد مجاز است."
+          );
+        }
+
+        subtotal += itemTotal;
+
+        if (!Number.isSafeInteger(subtotal)) {
+          throw new OrderValidationError(
+            "مبلغ سفارش معتبر نیست."
+          );
+        }
+
+        normalizedItems.push({
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          image: product.image,
+          category: product.category,
+          quantity,
+        });
+      }
+
+      // محاسبه تخفیف فقط با اطلاعات دیتابیس
+      let couponDiscount = 0;
+      let validatedCouponCode: string | null = null;
+
+      if (couponCode) {
+        const coupon = await tx.coupon.findUnique({
+          where: { code: couponCode },
+        });
+
+        if (
+          !coupon ||
+          !coupon.isActive ||
+          !Number.isInteger(coupon.discountPercent) ||
+          coupon.discountPercent < 1 ||
+          coupon.discountPercent > 100
+        ) {
+          throw new OrderValidationError(
+            "کد تخفیف نامعتبر یا غیرفعال است."
+          );
+        }
+
+        couponDiscount = Math.floor(
+          (subtotal * coupon.discountPercent) / 100
+        );
+
+        validatedCouponCode = coupon.code;
+      }
+
+      const amountAfterCoupon = subtotal - couponDiscount;
+
+      // هر امتیاز معادل ۱۰۰۰ تومان
+      const maxUsablePoints = Math.floor(
+        amountAfterCoupon / 1000
+      );
+
+      if (requestedPoints > maxUsablePoints) {
+        throw new OrderValidationError(
+          "تعداد امتیاز انتخاب‌شده بیشتر از حد مجاز است."
+        );
+      }
+
+      let pointsDiscount = 0;
+
+      if (requestedPoints > 0 && authenticatedUserId) {
+        const pointsUpdate = await tx.user.updateMany({
+          where: {
+            id: authenticatedUserId,
+            points: { gte: requestedPoints },
+          },
+          data: {
+            points: { decrement: requestedPoints },
+          },
+        });
+
+        if (pointsUpdate.count !== 1) {
+          throw new OrderValidationError(
+            "امتیاز کافی برای استفاده از این سفارش ندارید."
+          );
+        }
+
+        pointsDiscount = requestedPoints * 1000;
+      }
+
+      const finalTotal =
+        subtotal - couponDiscount - pointsDiscount;
+
+      if (
+        !Number.isSafeInteger(finalTotal) ||
+        finalTotal < 0
+      ) {
+        throw new OrderValidationError(
+          "مبلغ نهایی سفارش معتبر نیست."
+        );
+      }
+
+      // کاهش اتمیک موجودی و ثبت سابقه انبار
+      for (const [productId, quantity] of requestedQuantities) {
+        const product = productMap.get(productId)!;
+
         const updated = await tx.product.updateMany({
           where: {
             id: productId,
+            isActive: true,
             stock: { gte: quantity },
           },
           data: {
@@ -167,20 +347,23 @@ export async function POST(request: Request) {
         });
 
         if (updated.count !== 1) {
-          throw new Error(`موجودی ${product.name} کافی نیست.`);
+          throw new OrderValidationError(
+            `موجودی محصول ${product.name} تغییر کرده است. لطفاً دوباره تلاش کنید.`
+          );
         }
 
-        // ثبت سابقه خروج کالا
         await tx.inventoryLog.create({
           data: {
             productId,
             changeAmount: -quantity,
             type: "ORDER",
-            note: "خروج کالا بابت فروش سفارش",
+            note:
+              paymentMethod === "ONLINE"
+                ? "رزرو موجودی بابت سفارش آنلاین"
+                : "خروج کالا بابت سفارش پرداخت در محل",
           },
         });
 
-        // غیرفعال کردن محصول در صورت اتمام موجودی
         const remainingProduct = await tx.product.findUnique({
           where: { id: productId },
           select: { stock: true },
@@ -194,54 +377,81 @@ export async function POST(request: Request) {
         }
       }
 
-      // ثبت نهایی سفارش
-      return await tx.order.create({
+      return tx.order.create({
         data: {
           customerName,
           phone,
           address,
-          total: Number(total),
-          items,
-          userId: userId || null,
+          total: finalTotal,
+          items: normalizedItems as Prisma.InputJsonArray,
+          userId: authenticatedUserId,
           lat: latitude,
           lng: longitude,
-          discountAmount: Number(discountAmount || 0),
-          couponCode: couponCode || null,
+          discountAmount: couponDiscount + pointsDiscount,
+          couponCode: validatedCouponCode,
           customerNotes: customerNotes || null,
           status: "جدید",
+          paymentMethod,
+          paymentStatus:
+            paymentMethod === "ONLINE"
+              ? "PENDING"
+              : "UNPAID",
+          pointsUsed: requestedPoints,
+          pointsApplied: requestedPoints > 0,
+          stockReserved: paymentMethod === "ONLINE",
         },
       });
     });
 
     return NextResponse.json(newOrder, { status: 201 });
-
   } catch (error: unknown) {
-    const message =
-      error instanceof Error
-        ? error.message
-        : "خطا در ثبت سفارش";
+    if (error instanceof OrderValidationError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: 400 }
+      );
+    }
+
+    console.error("CREATE ORDER ERROR:", error);
 
     return NextResponse.json(
-      { error: message },
-      { status: 400 }
+      { error: "خطای داخلی در ثبت سفارش رخ داد." },
+      { status: 500 }
     );
   }
 }
 
-// دریافت لیست سفارش‌ها
+// دریافت سفارش‌ها
 export async function GET() {
   try {
+    const session = await auth();
+
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "برای مشاهده سفارش‌ها باید وارد شوید." },
+        { status: 401 }
+      );
+    }
+
+    const isStaff = ["ADMIN", "STAFF"].includes(
+      session.user.role
+    );
+
     const orders = await prisma.order.findMany({
+      where: isStaff
+        ? undefined
+        : { userId: session.user.id },
       orderBy: {
         createdAt: "desc",
       },
     });
 
     return NextResponse.json(orders, { status: 200 });
+  } catch (error) {
+    console.error("GET ORDERS ERROR:", error);
 
-  } catch {
     return NextResponse.json(
-      { error: "خطا در دریافت سفارشات" },
+      { error: "خطا در دریافت سفارش‌ها." },
       { status: 500 }
     );
   }

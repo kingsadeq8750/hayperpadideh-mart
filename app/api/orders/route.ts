@@ -149,6 +149,12 @@ export async function POST(request: Request) {
       ? createHash("sha256").update(paymentToken).digest("hex")
       : null;
 
+    // مهلت رزرو موجودی سفارش آنلاین: ۳۰ دقیقه
+    const reservationExpiresAt =
+      paymentMethod === "ONLINE"
+        ? new Date(Date.now() + 30 * 60 * 1000)
+        : null;
+
     const newOrder = await prisma.$transaction(async (tx) => {
       const products = await tx.product.findMany({
         where: { id: { in: productIds } },
@@ -346,6 +352,7 @@ export async function POST(request: Request) {
           pointsUsed: requestedPoints,
           pointsApplied: requestedPoints > 0,
           stockReserved: paymentMethod === "ONLINE",
+          reservationExpiresAt,
           paymentTokenHash,
         },
       });

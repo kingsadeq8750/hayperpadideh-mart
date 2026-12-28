@@ -70,6 +70,16 @@ model Order {
   user           User?    @relation(fields: [userId], references: [id])
   createdAt      DateTime @default(now())
   transactions   Transaction[]
+
+
+  paymentMethod        String   @default("CASH")
+  paymentStatus        String   @default("UNPAID")
+  pointsUsed           Int      @default(0)
+  pointsApplied        Boolean  @default(false)
+  stockReserved        Boolean  @default(false)
+  reservationExpiresAt DateTime?
+
+
 }
 
 model Transaction {
@@ -230,11 +240,3 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
-
-  paymentMethod        String   @default("CASH")
-  paymentStatus        String   @default("UNPAID")
-  pointsUsed           Int      @default(0)
-  pointsApplied        Boolean  @default(false)
-  stockReserved        Boolean  @default(false)
-  reservationExpiresAt DateTime?
-

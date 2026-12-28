@@ -1,142 +1,160 @@
 
-"use client";
+import { NextResponse } from "next/server";
+import { prisma } from "../../../../lib/prisma";
+import { auth } from "../../../../auth";
+import { logAction } from "../../../../lib/logger";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { Save, Truck, Bike, Loader2 } from "lucide-react";
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth();
 
-export default function OrderActions({
-  orderId,
-  currentStatus,
-  currentTrackingCode,
-  address,
-}: {
-  orderId: number;
-  currentStatus: string;
-  currentTrackingCode: string | null;
-  address: string;
-}) {
-  const [loading, setLoading] = useState(false);
-  const [requestingCourier, setRequestingCourier] = useState(false);
-  const [status, setStatus] = useState(currentStatus);
-  const [trackingCode, setTrackingCode] = useState(currentTrackingCode || "");
-  const router = useRouter();
+    if (
+      !session?.user?.id ||
+      !["ADMIN", "STAFF"].includes(session.user.role)
+    ) {
+      return NextResponse.json(
+        { error: "دسترسی غیرمجاز" },
+        { status: 403 }
+      );
+    }
 
-  const statuses = [
-    "در حال بررسی",
-    "در حال آماده‌سازی",
-    "ارسال شده",
-    "تحویل داده شده",
-    "لغو شده",
-  ];
+    const { id } = await params;
+    const orderId = Number(id);
 
-  const isTehran = address.includes("تهران");
+    if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+      return NextResponse.json(
+        { error: "شناسه سفارش نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
-  const handleUpdate = async () => {
-    setLoading(true);
+    const body = await request.json();
 
-    try {
-      const res = await fetch(`/api/orders/${orderId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, trackingCode }),
-      });
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json(
+        { error: "اطلاعات ارسالی نامعتبر است" },
+        { status: 400 }
+      );
+    }
 
-      const data = await res.json();
+    const data: {
+      status?: string;
+      preparationTime?: string | null;
+      trackingCode?: string | null;
+    } = {};
 
-      if (!res.ok) {
-        throw new Error(data.error || "خطا در بروزرسانی سفارش");
+    if (body.status !== undefined) {
+      if (
+        typeof body.status !== "string" ||
+        !body.status.trim() ||
+        body.status.length > 100
+      ) {
+        return NextResponse.json(
+          { error: "وضعیت سفارش نامعتبر است" },
+          { status: 400 }
+        );
       }
 
-      alert("تغییرات سفارش ذخیره شد.");
-      router.refresh();
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "خطای ارتباط با سرور");
-    } finally {
-      setLoading(false);
+      data.status = body.status.trim();
     }
-  };
 
-  const handleRequestCourier = async () => {
-    setRequestingCourier(true);
-
-    try {
-      const res = await fetch("/api/delivery", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        throw new Error(data.error || "خطا در ثبت درخواست پیک");
+    if (body.preparationTime !== undefined) {
+      if (
+        body.preparationTime !== null &&
+        (typeof body.preparationTime !== "string" ||
+          body.preparationTime.length > 100)
+      ) {
+        return NextResponse.json(
+          { error: "زمان آماده‌سازی نامعتبر است" },
+          { status: 400 }
+        );
       }
 
-      alert(`پیک با موفقیت ثبت شد. کد رهگیری: ${data.trackingCode}`);
-      setTrackingCode(data.trackingCode);
-      setStatus("ارسال شده");
-      router.refresh();
-    } catch (error) {
-      alert(error instanceof Error ? error.message : "خطای ارتباط با الوپیک");
-    } finally {
-      setRequestingCourier(false);
+      data.preparationTime = body.preparationTime;
     }
-  };
 
-  return (
-    <div className="flex flex-col gap-3 mt-4 pt-4 border-t border-slate-100">
-      {isTehran && !trackingCode && (
-        <button
-          onClick={handleRequestCourier}
-          disabled={requestingCourier}
-          className="bg-indigo-600 text-white py-2.5 rounded-lg text-sm font-bold hover:bg-indigo-700 transition-colors flex items-center justify-center gap-2 disabled:bg-slate-400 shadow-md shadow-indigo-200"
-        >
-          {requestingCourier ? (
-            <Loader2 size={18} className="animate-spin" />
-          ) : (
-            <Bike size={18} />
-          )}
-          {requestingCourier ? "در حال ثبت در الوپیک..." : "درخواست پیک الوپیک (ویژه تهران)"}
-        </button>
-      )}
+    if (body.trackingCode !== undefined) {
+      if (
+        body.trackingCode !== null &&
+        (typeof body.trackingCode !== "string" ||
+          body.trackingCode.length > 150)
+      ) {
+        return NextResponse.json(
+          { error: "کد رهگیری نامعتبر است" },
+          { status: 400 }
+        );
+      }
 
-      <div className="flex flex-col md:flex-row gap-3">
-        <div className="flex-1">
-          <label className="text-xs text-slate-500 mb-1 block">تغییر وضعیت</label>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="w-full border border-slate-200 rounded-lg p-2 text-sm bg-slate-50 focus:ring-blue-500"
-          >
-            {statuses.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
-        </div>
+      data.trackingCode = body.trackingCode;
+    }
 
-        <div className="flex-1">
-          <label className="text-xs text-slate-500 mb-1 flex items-center gap-1">
-            <Truck size={14} /> کد رهگیری پستی / پیک
-          </label>
-          <input
-            type="text"
-            value={trackingCode}
-            onChange={(e) => setTrackingCode(e.target.value)}
-            placeholder="مثلاً: 123456789"
-            className="w-full border border-slate-200 rounded-lg p-2 text-sm bg-slate-50 focus:ring-blue-500 text-left dir-ltr"
-          />
-        </div>
-      </div>
+    if (Object.keys(data).length === 0) {
+      return NextResponse.json(
+        { error: "هیچ تغییری ارسال نشده است" },
+        { status: 400 }
+      );
+    }
 
-      <button
-        onClick={handleUpdate}
-        disabled={loading}
-        className="bg-slate-800 text-white py-2 rounded-lg text-sm font-bold hover:bg-slate-900 transition-colors flex items-center justify-center gap-2 disabled:bg-slate-400"
-      >
-        <Save size={16} />
-        {loading ? "در حال ذخیره..." : "ذخیره تغییرات دستی"}
-      </button>
-    </div>
-  );
+    const oldOrder = await prisma.order.findUnique({
+      where: { id: orderId },
+    });
+
+    if (!oldOrder) {
+      return NextResponse.json(
+        { error: "سفارش پیدا نشد" },
+        { status: 404 }
+      );
+    }
+
+    if (
+      session.user.role === "STAFF" &&
+      oldOrder.status === "تحویل داده شده" &&
+      data.status !== undefined &&
+      data.status !== oldOrder.status
+    ) {
+      return NextResponse.json(
+        { error: "کارمند اجازه تغییر سفارش تحویل‌شده را ندارد" },
+        { status: 403 }
+      );
+    }
+
+    const updatedOrder = await prisma.order.update({
+      where: { id: orderId },
+      data,
+    });
+
+    if (
+      data.status !== undefined &&
+      data.status !== oldOrder.status
+    ) {
+      await logAction(
+        session.user.id,
+        "تغییر وضعیت سفارش",
+        `سفارش #${orderId} از وضعیت "${oldOrder.status}" به "${data.status}" تغییر یافت.`
+      );
+
+      if (oldOrder.userId) {
+        await prisma.notification.create({
+          data: {
+            userId: oldOrder.userId,
+            title: "تغییر وضعیت سفارش",
+            message: `وضعیت سفارش #${orderId} به "${data.status}" تغییر یافت.`,
+            link: "/profile",
+          },
+        });
+      }
+    }
+
+    return NextResponse.json(updatedOrder, { status: 200 });
+  } catch (error) {
+    console.error("UPDATE ORDER ERROR:", error);
+
+    return NextResponse.json(
+      { error: "خطا در بروزرسانی سفارش" },
+      { status: 500 }
+    );
+  }
 }

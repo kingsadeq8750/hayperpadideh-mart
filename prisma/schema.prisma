@@ -79,7 +79,7 @@ model Order {
   stockReserved        Boolean  @default(false)
   reservationExpiresAt DateTime?
 
-
+paymentTokenHash      String?  @unique @db.Char(64)
 }
 
 model Transaction {

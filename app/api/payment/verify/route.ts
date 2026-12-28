@@ -1,3 +1,4 @@
+
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
@@ -58,16 +59,19 @@ export async function POST(request: Request) {
 
     if (
       order.paymentMethod !== "ONLINE" ||
+      !order.stockReserved ||
       transaction.amount <= 0 ||
       transaction.amount !== order.total
     ) {
       return NextResponse.json(
-        { error: "اطلاعات سفارش و تراکنش با یکدیگر مطابقت ندارند." },
+        {
+          error: "اطلاعات سفارش، رزرو موجودی و تراکنش معتبر نیست.",
+        },
         { status: 400 }
       );
     }
 
-    // درخواست تکراری پس از ثبت موفق پرداخت
+    // جلوگیری از تأیید دوباره پرداخت
     if (
       order.paymentStatus === "PAID" &&
       transaction.status === "VERIFIED"
@@ -83,13 +87,15 @@ export async function POST(request: Request) {
       transaction.status !== "PENDING"
     ) {
       return NextResponse.json(
-        { error: "وضعیت این سفارش اجازه تأیید پرداخت را نمی‌دهد." },
+        {
+          error: "وضعیت این سفارش اجازه تأیید پرداخت را نمی‌دهد.",
+        },
         { status: 409 }
       );
     }
 
-    // پارامتر NOK از مرورگر قابل جعل است.
-    // بنابراین به‌تنهایی مجوز لغو سفارش یا آزادسازی موجودی نیست.
+    // مقدار NOK از مرورگر قابل جعل است؛
+    // بنابراین به‌تنهایی سفارش را لغو نمی‌کنیم.
     if (callbackStatus === "NOK") {
       return NextResponse.json(
         {
@@ -130,7 +136,10 @@ export async function POST(request: Request) {
     );
 
     if (!response.ok) {
-      console.error("ZARINPAL VERIFY HTTP ERROR:", response.status);
+      console.error(
+        "ZARINPAL VERIFY HTTP ERROR:",
+        response.status
+      );
 
       return NextResponse.json(
         {
@@ -149,7 +158,8 @@ export async function POST(request: Request) {
 
     if (
       (gatewayCode !== 100 && gatewayCode !== 101) ||
-      (typeof refId !== "string" && typeof refId !== "number")
+      (typeof refId !== "string" &&
+        typeof refId !== "number")
     ) {
       return NextResponse.json(
         {
@@ -160,27 +170,29 @@ export async function POST(request: Request) {
       );
     }
 
-    // ثبت موفقیت تراکنش و سفارش در یک عملیات اتمیک
+    // ثبت موفقیت سفارش و تراکنش به‌صورت اتمیک
     await prisma.$transaction(async (tx) => {
-      const transactionUpdate = await tx.transaction.updateMany({
-        where: {
-          id: transaction.id,
-          orderId,
-          authority,
-          gateway: "ZARINPAL",
-          amount: order.total,
-          status: "PENDING",
-        },
-        data: {
-          status: "VERIFIED",
-          refId: String(refId),
-        },
-      });
+      const transactionUpdate =
+        await tx.transaction.updateMany({
+          where: {
+            id: transaction.id,
+            orderId,
+            authority,
+            gateway: "ZARINPAL",
+            amount: order.total,
+            status: "PENDING",
+          },
+          data: {
+            status: "VERIFIED",
+            refId: String(refId),
+          },
+        });
 
       if (transactionUpdate.count !== 1) {
-        const latestTransaction = await tx.transaction.findUnique({
-          where: { id: transaction.id },
-        });
+        const latestTransaction =
+          await tx.transaction.findUnique({
+            where: { id: transaction.id },
+          });
 
         const latestOrder = await tx.order.findUnique({
           where: { id: orderId },
@@ -201,6 +213,7 @@ export async function POST(request: Request) {
           id: orderId,
           paymentMethod: "ONLINE",
           paymentStatus: "PENDING",
+          stockReserved: true,
           total: transaction.amount,
         },
         data: {

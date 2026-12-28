@@ -230,3 +230,11 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
+
+  paymentMethod        String   @default("CASH")
+  paymentStatus        String   @default("UNPAID")
+  pointsUsed           Int      @default(0)
+  pointsApplied        Boolean  @default(false)
+  stockReserved        Boolean  @default(false)
+  reservationExpiresAt DateTime?
+

@@ -197,17 +197,12 @@ export default function CheckoutPage() {
         },
         body: JSON.stringify({
           ...formData,
-
-          // فقط شناسه و تعداد محصولات ارسال می‌شود.
-          // قیمت نهایی را سرور از دیتابیس محاسبه می‌کند.
           items: cart.map((item) => ({
             id: item.id,
             quantity: item.quantity,
           })),
-
           lat: location.lat,
           lng: location.lng,
-
           paymentMethod,
           couponCode: appliedCoupon || null,
           pointsUsed,
@@ -233,6 +228,15 @@ export default function CheckoutPage() {
       }
 
       if (paymentMethod === "ONLINE") {
+        if (
+          typeof orderData.paymentToken !== "string" ||
+          !/^[a-f0-9]{64}$/i.test(orderData.paymentToken)
+        ) {
+          throw new Error(
+            "توکن امن پرداخت از سرور دریافت نشد."
+          );
+        }
+
         const paymentResponse = await fetch(
           "/api/payment/request",
           {
@@ -241,9 +245,8 @@ export default function CheckoutPage() {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              amount: orderData.total,
               orderId: orderData.id,
-              description: `سفارش ${orderData.id}`,
+              paymentToken: orderData.paymentToken,
             }),
           }
         );
@@ -416,9 +419,7 @@ export default function CheckoutPage() {
                 dir="ltr"
                 value={couponCode}
                 onChange={(event) => {
-                  setCouponCode(
-                    event.target.value.toUpperCase()
-                  );
+                  setCouponCode(event.target.value.toUpperCase());
                   setAppliedCoupon("");
                   setDiscountPercent(0);
                   setCouponSuccess(false);
@@ -500,9 +501,7 @@ export default function CheckoutPage() {
             <div className="flex justify-between items-center mb-2 text-red-500 text-sm">
               <span>تخفیف کد:</span>
               <span>
-                -{" "}
-                {estimatedDiscount.toLocaleString("fa-IR")}{" "}
-                تومان
+                - {estimatedDiscount.toLocaleString("fa-IR")} تومان
               </span>
             </div>
           )}

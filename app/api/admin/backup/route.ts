@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 import { auth } from "../../../../auth";
 
-
 export async function GET() {
   try {
-    // 1. بررسی نشست کاربر
+    // 1. احراز هویت
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -15,7 +14,7 @@ export async function GET() {
       );
     }
 
-    // 2. بررسی مجدد نقش مدیر از دیتابیس
+    // 2. بررسی نقش مدیر از دیتابیس
     const admin = await prisma.user.findUnique({
       where: { id: session.user.id },
       select: { role: true },
@@ -28,7 +27,7 @@ export async function GET() {
       );
     }
 
-    // 3. دریافت تمام اطلاعات در یک تراکنش
+    // 3. تهیه اطلاعات بدون داده‌های امنیتی
     const backupData = await prisma.$transaction(
       async (tx) => {
         const [
@@ -47,11 +46,21 @@ export async function GET() {
           adminLogs,
           productViews,
           globalDiscounts,
-          accounts,
-          sessions,
-          verificationTokens,
         ] = await Promise.all([
-          tx.user.findMany(),
+          tx.user.findMany({
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              role: true,
+              tags: true,
+              adminNotes: true,
+              points: true,
+              emailVerified: true,
+              image: true,
+            },
+          }),
+
           tx.product.findMany(),
           tx.order.findMany(),
           tx.transaction.findMany(),
@@ -66,9 +75,6 @@ export async function GET() {
           tx.adminLog.findMany(),
           tx.productView.findMany(),
           tx.globalDiscount.findMany(),
-          tx.account.findMany(),
-          tx.session.findMany(),
-          tx.verificationToken.findMany(),
         ]);
 
         return {
@@ -87,9 +93,6 @@ export async function GET() {
           adminLogs,
           productViews,
           globalDiscounts,
-          accounts,
-          sessions,
-          verificationTokens,
         };
       },
       {
@@ -99,17 +102,23 @@ export async function GET() {
       }
     );
 
-    // 4. ساختار استاندارد فایل پشتیبان
+    // 4. ساختار فایل پشتیبان
     const backup = {
       application: "Hayper Padideh Mart",
-      backupType: "FULL_DATABASE_BACKUP",
-      formatVersion: "1.0",
+      backupType: "SAFE_APPLICATION_BACKUP",
+      formatVersion: "2.0",
       generatedAt: new Date().toISOString(),
+      security: {
+        passwordsExcluded: true,
+        oauthTokensExcluded: true,
+        sessionsExcluded: true,
+        verificationTokensExcluded: true,
+      },
       modelsCount: Object.keys(backupData).length,
       data: backupData,
     };
 
-    // 5. تبدیل اطلاعات به JSON
+    // 5. تبدیل به JSON
     const jsonString = JSON.stringify(
       backup,
       (_key, value) =>
@@ -117,14 +126,14 @@ export async function GET() {
       2
     );
 
-    // 6. نام‌گذاری فایل با تاریخ و ساعت
+    // 6. نام فایل
     const dateStr = new Date()
       .toISOString()
       .replace(/[:.]/g, "-");
 
     const fileName = `hayper-padideh-backup-${dateStr}.json`;
 
-    // 7. ارسال فایل برای دانلود
+    // 7. ارسال فایل
     return new NextResponse(jsonString, {
       status: 200,
       headers: {
@@ -134,7 +143,6 @@ export async function GET() {
         "X-Content-Type-Options": "nosniff",
       },
     });
-
   } catch (error) {
     console.error("DATABASE BACKUP ERROR:", error);
 

@@ -1,38 +1,95 @@
-import NextAuth from "next-auth"
-import Credentials from "next-auth/providers/credentials"
-import { prisma } from "./lib/prisma"
-import bcrypt from "bcryptjs"
+
+import NextAuth from "next-auth";
+import Credentials from "next-auth/providers/credentials";
+import { prisma } from "./lib/prisma";
+import bcrypt from "bcryptjs";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   secret: process.env.AUTH_SECRET,
-  trustHost: true, // این خط به لینک Codespaces اعتماد می‌کند
+  trustHost: true,
+
   providers: [
     Credentials({
       name: "credentials",
       credentials: {
         email: { label: "Email", type: "email" },
-        password: { label: "Password", type: "password" }
+        password: { label: "Password", type: "password" },
       },
+
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) return null;
-        const user = await prisma.user.findUnique({ where: { email: credentials.email as string } });
-        if (!user || !user.password) return null;
-        const isValid = await bcrypt.compare(credentials.password as string, user.password);
-        if (!isValid) return null;
-        return user;
-      }
-    })
+        const email =
+          typeof credentials?.email === "string"
+            ? credentials.email.trim()
+            : "";
+
+        const password =
+          typeof credentials?.password === "string"
+            ? credentials.password
+            : "";
+
+        if (!email || !password) {
+          return null;
+        }
+
+        const user = await prisma.user.findUnique({
+          where: { email },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            password: true,
+            role: true,
+          },
+        });
+
+        if (!user || !user.password) {
+          return null;
+        }
+
+        const isValid = await bcrypt.compare(
+          password,
+          user.password
+        );
+
+        if (!isValid) {
+          return null;
+        }
+
+        return {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          role: user.role,
+        };
+      },
+    }),
   ],
-  pages: { signIn: "/login" },
-  session: { strategy: "jwt" },
+
+  pages: {
+    signIn: "/login",
+  },
+
+  session: {
+    strategy: "jwt",
+  },
+
   callbacks: {
     async jwt({ token, user }) {
-      if (user) { token.role = user.role; token.id = user.id; }
+      if (user) {
+        token.id = user.id;
+        token.role = user.role;
+      }
+
       return token;
     },
+
     async session({ session, token }) {
-      if (session.user) { session.user.id = token.id as string; session.user.role = token.role as string; }
+      if (session.user) {
+        session.user.id = token.id as string;
+        session.user.role = token.role as string;
+      }
+
       return session;
-    }
-  }
-})
+    },
+  },
+});

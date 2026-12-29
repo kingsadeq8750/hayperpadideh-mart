@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import type { FormEvent } from "react";
 import { useCart } from "../context/CartContext";
 import { useRouter } from "next/navigation";
@@ -27,12 +27,22 @@ const MapPicker = dynamic(
 
 type PaymentMethod = "CASH" | "ONLINE";
 
+type PendingPayment = {
+  orderId: number;
+  paymentToken: string;
+};
+
 export default function CheckoutPage() {
   const { cart, total, clearCart } = useCart();
   const { data: session, status: sessionStatus } = useSession();
   const router = useRouter();
 
+  const formRef = useRef<HTMLFormElement>(null);
+
   const [loading, setLoading] = useState(false);
+  const [pendingPayment, setPendingPayment] =
+    useState<PendingPayment | null>(null);
+  const [paymentError, setPaymentError] = useState("");
 
   const [formData, setFormData] = useState({
     customerName: "",
@@ -164,6 +174,33 @@ export default function CheckoutPage() {
     amountAfterDiscount - pointsDiscount
   );
 
+  // تلاش برای پرداخت یک سفارش موجود؛ بدون ساخت سفارش جدید
+  const retryPayment = async (payment: PendingPayment) => {
+    const response = await fetch("/api/payment/request", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        orderId: payment.orderId,
+        paymentToken: payment.paymentToken,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || typeof data.url !== "string") {
+      throw new Error(
+        data.error || "ایجاد لینک پرداخت ناموفق بود."
+      );
+    }
+
+    // سفارش تا دریافت لینک معتبر از سبد حذف نمی‌شود.
+    clearCart();
+    setPendingPayment(null);
+    window.location.href = data.url;
+  };
+
   const handleSubmit = async (
     event: FormEvent,
     paymentMethod: PaymentMethod
@@ -171,6 +208,44 @@ export default function CheckoutPage() {
     event.preventDefault();
 
     if (loading) return;
+
+    setPaymentError("");
+
+    // اگر سفارش آنلاین قبلاً ایجاد شده، فقط همان را ادامه بده.
+    if (pendingPayment) {
+      if (paymentMethod !== "ONLINE") {
+        alert(
+          "ابتدا وضعیت سفارش آنلاین قبلی را تعیین تکلیف کنید."
+        );
+        return;
+      }
+
+      setLoading(true);
+
+      try {
+        await retryPayment(pendingPayment);
+      } catch (error: unknown) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : "خطا در تلاش مجدد پرداخت.";
+
+        setPaymentError(message);
+        alert(
+          message +
+            "\n\nسفارش قبلی همچنان نگهداری شده است. سفارش جدید ثبت نکنید."
+        );
+      } finally {
+        setLoading(false);
+      }
+
+      return;
+    }
+
+    // اعتبارسنجی واقعی فیلدهای required
+    if (!formRef.current?.reportValidity()) {
+      return;
+    }
 
     if (cart.length === 0) {
       alert("سبد خرید خالی است.");
@@ -233,35 +308,35 @@ export default function CheckoutPage() {
           !/^[a-f0-9]{64}$/i.test(orderData.paymentToken)
         ) {
           throw new Error(
-            "توکن امن پرداخت از سرور دریافت نشد."
+            "توکن امن پرداخت از سرور دریافت نشد. وضعیت سفارش را بررسی کنید."
           );
         }
 
-        const paymentResponse = await fetch(
-          "/api/payment/request",
-          {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify({
-              orderId: orderData.id,
-              paymentToken: orderData.paymentToken,
-            }),
-          }
-        );
+        // پیش از تماس با درگاه، اطلاعات ادامه پرداخت را نگه دار.
+        const payment: PendingPayment = {
+          orderId: orderData.id,
+          paymentToken: orderData.paymentToken,
+        };
 
-        const paymentData = await paymentResponse.json();
+        setPendingPayment(payment);
 
-        if (!paymentResponse.ok || !paymentData.url) {
-          throw new Error(
-            paymentData.error ||
-              "ایجاد لینک پرداخت ناموفق بود."
+        try {
+          await retryPayment(payment);
+        } catch (error: unknown) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : "خطا در ایجاد لینک پرداخت.";
+
+          setPaymentError(message);
+
+          alert(
+            `سفارش شماره ${orderData.id} ثبت شده است، اما لینک پرداخت آماده نشد.\n\n` +
+              `${message}\n\n` +
+              "دوباره روی دکمه پرداخت آنلاین بزنید تا همین سفارش ادامه پیدا کند. سفارش جدید ثبت نکنید."
           );
         }
 
-        clearCart();
-        window.location.href = paymentData.url;
         return;
       }
 
@@ -289,13 +364,36 @@ export default function CheckoutPage() {
         تکمیل سفارش
       </h1>
 
+      {pendingPayment && (
+        <div className="mb-5 rounded-xl border border-amber-300 bg-amber-50 p-4">
+          <p className="font-bold text-amber-800">
+            سفارش شماره {pendingPayment.orderId} ثبت شده است.
+          </p>
+          <p className="mt-2 text-sm text-amber-700">
+            لینک پرداخت هنوز دریافت نشده است. برای ادامه، فقط
+            دکمه پرداخت آنلاین را بزنید. سفارش دیگری ثبت نکنید.
+          </p>
+          {paymentError && (
+            <p className="mt-2 text-sm text-red-600">
+              {paymentError}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 gap-6">
         <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
           <h2 className="text-lg font-bold text-slate-700 mb-4">
             اطلاعات گیرنده
           </h2>
 
-          <form className="space-y-4">
+          <form
+            ref={formRef}
+            className="space-y-4"
+            onSubmit={(event) => {
+              event.preventDefault();
+            }}
+          >
             <div className="relative">
               <User
                 className="absolute right-3 top-3.5 text-slate-400"
@@ -303,6 +401,7 @@ export default function CheckoutPage() {
               />
               <input
                 required
+                minLength={2}
                 maxLength={100}
                 type="text"
                 placeholder="نام و نام خانوادگی"
@@ -324,6 +423,7 @@ export default function CheckoutPage() {
               />
               <input
                 required
+                minLength={7}
                 maxLength={20}
                 type="tel"
                 placeholder="شماره تماس"
@@ -345,6 +445,7 @@ export default function CheckoutPage() {
               />
               <textarea
                 required
+                minLength={5}
                 maxLength={1000}
                 rows={2}
                 placeholder="آدرس دقیق پستی..."
@@ -418,6 +519,7 @@ export default function CheckoutPage() {
                 className="flex-1 bg-slate-50 border border-slate-200 rounded-xl p-2 text-sm text-left"
                 dir="ltr"
                 value={couponCode}
+                disabled={!!pendingPayment || loading}
                 onChange={(event) => {
                   setCouponCode(event.target.value.toUpperCase());
                   setAppliedCoupon("");
@@ -429,7 +531,11 @@ export default function CheckoutPage() {
 
               <button
                 type="button"
-                disabled={couponLoading || loading}
+                disabled={
+                  couponLoading ||
+                  loading ||
+                  !!pendingPayment
+                }
                 onClick={handleApplyCoupon}
                 className="bg-slate-800 text-white px-4 rounded-xl text-sm font-bold disabled:opacity-50"
               >
@@ -466,6 +572,7 @@ export default function CheckoutPage() {
                 <input
                   type="checkbox"
                   checked={usePoints}
+                  disabled={!!pendingPayment || loading}
                   onChange={(event) =>
                     setUsePoints(event.target.checked)
                   }
@@ -540,11 +647,19 @@ export default function CheckoutPage() {
               className="w-full bg-blue-600 text-white py-4 rounded-xl font-bold shadow-lg shadow-blue-200 flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <CreditCard size={20} />
-              {loading ? "در حال ثبت سفارش..." : "پرداخت آنلاین"}
+              {loading
+                ? "در حال پردازش..."
+                : pendingPayment
+                  ? `تلاش مجدد پرداخت سفارش ${pendingPayment.orderId}`
+                  : "پرداخت آنلاین"}
             </button>
 
             <button
-              disabled={loading || cart.length === 0}
+              disabled={
+                loading ||
+                cart.length === 0 ||
+                !!pendingPayment
+              }
               onClick={(event) =>
                 handleSubmit(event, "CASH")
               }

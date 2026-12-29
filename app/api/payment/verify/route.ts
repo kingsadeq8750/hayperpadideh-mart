@@ -68,8 +68,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // پرداختی که قبلاً در دیتابیس ثبت شده است.
-    // این کنترل باید قبل از بررسی stockReserved باشد.
     if (
       order.paymentStatus === "PAID" &&
       transaction.status === "VERIFIED"
@@ -97,7 +95,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // نتیجه NOK به‌تنهایی قابل اعتماد نیست.
     if (callbackStatus === "NOK") {
       return NextResponse.json(
         {
@@ -134,14 +131,12 @@ export async function POST(request: Request) {
           authority,
         }),
         cache: "no-store",
+        signal: AbortSignal.timeout(15000),
       }
     );
 
     if (!response.ok) {
-      console.error(
-        "ZARINPAL VERIFY HTTP ERROR:",
-        response.status
-      );
+      console.error("ZARINPAL VERIFY HTTP ERROR:", response.status);
 
       return NextResponse.json(
         {
@@ -219,7 +214,7 @@ export async function POST(request: Request) {
         },
         data: {
           paymentStatus: "PAID",
-          status: "پرداخت شده - در حال آماده‌سازی",
+          status: "در حال آماده‌سازی",
           stockReserved: false,
           reservationExpiresAt: null,
           paymentTokenHash: null,

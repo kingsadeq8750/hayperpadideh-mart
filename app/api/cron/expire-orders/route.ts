@@ -143,7 +143,7 @@ async function markOrderAsPaid(
         },
         data: {
           paymentStatus: "PAID",
-          status: "پرداخت شده - در حال آماده‌سازی",
+          status: "در حال آماده‌سازی",
           stockReserved: false,
           reservationExpiresAt: null,
           paymentTokenHash: null,

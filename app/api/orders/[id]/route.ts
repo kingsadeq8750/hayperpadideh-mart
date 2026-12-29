@@ -1,8 +1,68 @@
 
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../../../lib/prisma";
 import { auth } from "../../../../auth";
-import { logAction } from "../../../../lib/logger";
+
+const ALLOWED_STATUSES = [
+  "جدید",
+  "در حال بررسی",
+  "در حال آماده‌سازی",
+  "ارسال شده",
+  "تحویل داده شده",
+  "لغو شده",
+] as const;
+
+type OrderStatus = (typeof ALLOWED_STATUSES)[number];
+
+const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
+  "جدید": ["در حال بررسی", "در حال آماده‌سازی", "لغو شده"],
+  "در حال بررسی": ["در حال آماده‌سازی", "لغو شده"],
+  "در حال آماده‌سازی": ["ارسال شده"],
+  "ارسال شده": ["تحویل داده شده"],
+  "تحویل داده شده": [],
+  "لغو شده": [],
+};
+
+function isOrderStatus(value: unknown): value is OrderStatus {
+  return (
+    typeof value === "string" &&
+    ALLOWED_STATUSES.includes(value as OrderStatus)
+  );
+}
+
+function parseOrderItems(items: Prisma.JsonValue | null) {
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error("اطلاعات اقلام سفارش معتبر نیست.");
+  }
+
+  return items.map((item) => {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item) ||
+      !("id" in item) ||
+      !("quantity" in item)
+    ) {
+      throw new Error("اطلاعات یکی از اقلام سفارش معتبر نیست.");
+    }
+
+    const id = Number(item.id);
+    const quantity = Number(item.quantity);
+
+    if (
+      !Number.isSafeInteger(id) ||
+      id <= 0 ||
+      !Number.isSafeInteger(quantity) ||
+      quantity <= 0 ||
+      quantity > 1000
+    ) {
+      throw new Error("شناسه یا تعداد یکی از اقلام سفارش معتبر نیست.");
+    }
+
+    return { id, quantity };
+  });
+}
 
 export async function PATCH(
   request: Request,
@@ -26,7 +86,7 @@ export async function PATCH(
 
     if (!Number.isSafeInteger(orderId) || orderId <= 0) {
       return NextResponse.json(
-        { error: "شناسه سفارش نامعتبر است" },
+        { error: "شناسه سفارش نامعتبر است." },
         { status: 400 }
       );
     }
@@ -35,126 +95,304 @@ export async function PATCH(
 
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
-        { error: "اطلاعات ارسالی نامعتبر است" },
+        { error: "اطلاعات ارسالی معتبر نیست." },
         { status: 400 }
       );
     }
 
-    const data: {
-      status?: string;
-      preparationTime?: string | null;
-      trackingCode?: string | null;
-    } = {};
+    const allowedKeys = [
+      "status",
+      "preparationTime",
+      "trackingCode",
+    ];
 
-    if (body.status !== undefined) {
-      if (
-        typeof body.status !== "string" ||
-        !body.status.trim() ||
-        body.status.length > 100
-      ) {
-        return NextResponse.json(
-          { error: "وضعیت سفارش نامعتبر است" },
-          { status: 400 }
-        );
-      }
-
-      data.status = body.status.trim();
+    if (Object.keys(body).some((key) => !allowedKeys.includes(key))) {
+      return NextResponse.json(
+        { error: "فیلد ارسالی غیرمجاز است." },
+        { status: 400 }
+      );
     }
 
-    if (body.preparationTime !== undefined) {
+    const hasStatus = body.status !== undefined;
+    const hasPreparationTime = body.preparationTime !== undefined;
+    const hasTrackingCode = body.trackingCode !== undefined;
+
+    if (!hasStatus && !hasPreparationTime && !hasTrackingCode) {
+      return NextResponse.json(
+        { error: "هیچ تغییری ارسال نشده است." },
+        { status: 400 }
+      );
+    }
+
+    if (hasStatus && !isOrderStatus(body.status)) {
+      return NextResponse.json(
+        { error: "وضعیت سفارش در فهرست وضعیت‌های مجاز نیست." },
+        { status: 400 }
+      );
+    }
+
+    let preparationTime: string | null | undefined;
+    let trackingCode: string | null | undefined;
+
+    if (hasPreparationTime) {
       if (
         body.preparationTime !== null &&
         (typeof body.preparationTime !== "string" ||
-          body.preparationTime.length > 100)
+          body.preparationTime.trim().length > 100)
       ) {
         return NextResponse.json(
-          { error: "زمان آماده‌سازی نامعتبر است" },
+          { error: "زمان آماده‌سازی معتبر نیست." },
           { status: 400 }
         );
       }
 
-      data.preparationTime = body.preparationTime;
+      preparationTime =
+        typeof body.preparationTime === "string"
+          ? body.preparationTime.trim()
+          : null;
     }
 
-    if (body.trackingCode !== undefined) {
+    if (hasTrackingCode) {
       if (
         body.trackingCode !== null &&
         (typeof body.trackingCode !== "string" ||
-          body.trackingCode.length > 150)
+          body.trackingCode.trim().length > 150)
       ) {
         return NextResponse.json(
-          { error: "کد رهگیری نامعتبر است" },
+          { error: "کد رهگیری معتبر نیست." },
           { status: 400 }
         );
       }
 
-      data.trackingCode = body.trackingCode;
+      trackingCode =
+        typeof body.trackingCode === "string"
+          ? body.trackingCode.trim()
+          : null;
     }
 
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json(
-        { error: "هیچ تغییری ارسال نشده است" },
-        { status: 400 }
-      );
-    }
+    const result = await prisma.$transaction(async (tx) => {
+      const oldOrder = await tx.order.findUnique({
+        where: { id: orderId },
+      });
 
-    const oldOrder = await prisma.order.findUnique({
-      where: { id: orderId },
-    });
+      if (!oldOrder) {
+        throw new Error("سفارش پیدا نشد.");
+      }
 
-    if (!oldOrder) {
-      return NextResponse.json(
-        { error: "سفارش پیدا نشد" },
-        { status: 404 }
-      );
-    }
+      if (!isOrderStatus(oldOrder.status)) {
+        throw new Error(
+          "وضعیت فعلی سفارش ناشناخته است؛ ابتدا باید وضعیت آن بررسی شود."
+        );
+      }
 
-    if (
-      session.user.role === "STAFF" &&
-      oldOrder.status === "تحویل داده شده" &&
-      data.status !== undefined &&
-      data.status !== oldOrder.status
-    ) {
-      return NextResponse.json(
-        { error: "کارمند اجازه تغییر سفارش تحویل‌شده را ندارد" },
-        { status: 403 }
-      );
-    }
+      if (
+        oldOrder.status === "تحویل داده شده" ||
+        oldOrder.status === "لغو شده"
+      ) {
+        throw new Error(
+          "سفارش نهایی شده و امکان تغییر وضعیت آن وجود ندارد."
+        );
+      }
 
-    const updatedOrder = await prisma.order.update({
-      where: { id: orderId },
-      data,
-    });
+      const nextStatus: OrderStatus = hasStatus
+        ? body.status
+        : oldOrder.status;
 
-    if (
-      data.status !== undefined &&
-      data.status !== oldOrder.status
-    ) {
-      await logAction(
-        session.user.id,
-        "تغییر وضعیت سفارش",
-        `سفارش #${orderId} از وضعیت "${oldOrder.status}" به "${data.status}" تغییر یافت.`
-      );
+      if (
+        hasStatus &&
+        nextStatus !== oldOrder.status &&
+        !TRANSITIONS[oldOrder.status].includes(nextStatus)
+      ) {
+        throw new Error(
+          `تغییر وضعیت از «${oldOrder.status}» به «${nextStatus}» مجاز نیست.`
+        );
+      }
 
-      if (oldOrder.userId) {
-        await prisma.notification.create({
+      const isOnline = oldOrder.paymentMethod === "ONLINE";
+      const isPaid = oldOrder.paymentStatus === "PAID";
+
+      if (
+        isOnline &&
+        !isPaid &&
+        nextStatus !== oldOrder.status
+      ) {
+        throw new Error(
+          "سفارش آنلاین تا زمان تأیید پرداخت قابل تغییر وضعیت نیست."
+        );
+      }
+
+      if (
+        nextStatus === "لغو شده" &&
+        (
+          oldOrder.paymentMethod !== "CASH" ||
+          oldOrder.paymentStatus !== "UNPAID"
+        )
+      ) {
+        throw new Error(
+          "لغو این سفارش از این مسیر مجاز نیست؛ وضعیت پرداخت باید جداگانه بررسی شود."
+        );
+      }
+
+      if (
+        hasPreparationTime &&
+        nextStatus !== "در حال آماده‌سازی"
+      ) {
+        throw new Error(
+          "زمان آماده‌سازی فقط برای سفارش در مرحله آماده‌سازی قابل ثبت است."
+        );
+      }
+
+      if (
+        hasTrackingCode &&
+        nextStatus !== "در حال آماده‌سازی" &&
+        nextStatus !== "ارسال شده"
+      ) {
+        throw new Error(
+          "کد رهگیری فقط برای سفارش در مرحله آماده‌سازی یا ارسال قابل ثبت است."
+        );
+      }
+
+      if (nextStatus === "لغو شده") {
+        const items = parseOrderItems(oldOrder.items);
+
+        for (const item of items) {
+          const product = await tx.product.findUnique({
+            where: { id: item.id },
+            select: { id: true },
+          });
+
+          if (!product) {
+            throw new Error(
+              "یکی از محصولات سفارش در پایگاه داده پیدا نشد؛ لغو انجام نشد."
+            );
+          }
+
+          await tx.product.update({
+            where: { id: item.id },
+            data: {
+              stock: { increment: item.quantity },
+              isActive: true,
+            },
+          });
+
+          await tx.inventoryLog.create({
+            data: {
+              productId: item.id,
+              changeAmount: item.quantity,
+              type: "ORDER_CANCEL",
+              note: `بازگشت موجودی بابت لغو سفارش #${orderId}`,
+            },
+          });
+        }
+
+        if (oldOrder.pointsApplied && oldOrder.pointsUsed > 0) {
+          if (!oldOrder.userId) {
+            throw new Error(
+              "حساب کاربری سفارش برای بازگرداندن امتیاز پیدا نشد."
+            );
+          }
+
+          await tx.user.update({
+            where: { id: oldOrder.userId },
+            data: {
+              points: { increment: oldOrder.pointsUsed },
+            },
+          });
+        }
+      }
+
+      const updateData: {
+        status?: string;
+        preparationTime?: string | null;
+        trackingCode?: string | null;
+        stockReserved?: boolean;
+        reservationExpiresAt?: Date | null;
+        pointsApplied?: boolean;
+      } = {};
+
+      if (hasStatus) {
+        updateData.status = nextStatus;
+      }
+
+      if (hasPreparationTime) {
+        updateData.preparationTime = preparationTime!;
+      }
+
+      if (hasTrackingCode) {
+        updateData.trackingCode = trackingCode!;
+      }
+
+      if (nextStatus === "لغو شده") {
+        updateData.stockReserved = false;
+        updateData.reservationExpiresAt = null;
+        updateData.pointsApplied = false;
+      }
+
+      const updated = await tx.order.updateMany({
+        where: {
+          id: orderId,
+          status: oldOrder.status,
+          paymentStatus: oldOrder.paymentStatus,
+        },
+        data: updateData,
+      });
+
+      if (updated.count !== 1) {
+        throw new Error(
+          "سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی و دوباره بررسی کنید."
+        );
+      }
+
+      if (hasStatus && nextStatus !== oldOrder.status) {
+        await tx.adminLog.create({
           data: {
-            userId: oldOrder.userId,
-            title: "تغییر وضعیت سفارش",
-            message: `وضعیت سفارش #${orderId} به "${data.status}" تغییر یافت.`,
-            link: "/profile",
+            userId: session.user.id,
+            action: "تغییر وضعیت سفارش",
+            details: `سفارش #${orderId} از «${oldOrder.status}» به «${nextStatus}» تغییر یافت.`,
           },
         });
+
+        if (oldOrder.userId) {
+          await tx.notification.create({
+            data: {
+              userId: oldOrder.userId,
+              title: "تغییر وضعیت سفارش",
+              message: `وضعیت سفارش #${orderId} به «${nextStatus}» تغییر یافت.`,
+              link: "/profile",
+            },
+          });
+        }
       }
+
+      return tx.order.findUnique({
+        where: { id: orderId },
+      });
+    });
+
+    return NextResponse.json(result, { status: 200 });
+  } catch (error) {
+    const message =
+      error instanceof Error ? error.message : "خطای داخلی سرور";
+
+    const status =
+      message === "سفارش پیدا نشد."
+        ? 404
+        : message.includes("مجاز") ||
+            message.includes("نهایی شده") ||
+            message.includes("پرداخت") ||
+            message.includes("ناشناخته") ||
+            message.includes("پیدا نشد") ||
+            message.includes("هم‌زمان")
+          ? 409
+          : 500;
+
+    if (status === 500) {
+      console.error("UPDATE ORDER ERROR:", error);
     }
 
-    return NextResponse.json(updatedOrder, { status: 200 });
-  } catch (error) {
-    console.error("UPDATE ORDER ERROR:", error);
-
     return NextResponse.json(
-      { error: "خطا در بروزرسانی سفارش" },
-      { status: 500 }
+      { error: message },
+      { status }
     );
   }
 }

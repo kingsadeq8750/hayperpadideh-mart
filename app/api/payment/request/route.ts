@@ -17,6 +17,8 @@ const ZARINPAL_REQUEST_URL =
 const ZARINPAL_START_PAY_URL =
   "https://sandbox.zarinpal.com/pg/StartPay";
 
+const REQUEST_LOCK_TIMEOUT_MS = 2 * 60 * 1000;
+
 export async function POST(request: Request) {
   let requestingTransactionId: number | null = null;
 
@@ -120,9 +122,8 @@ export async function POST(request: Request) {
     }
 
     /*
-     * مرحله اول:
-     * بررسی تراکنش‌های قبلی و ایجاد قفل REQUESTING
-     * در یک تراکنش Serializable.
+     * بررسی تراکنش قبلی و ایجاد قفل جدید
+     * در یک تراکنش Serializable انجام می‌شود.
      */
     let lockResult:
       | { type: "existing"; authority: string }
@@ -143,7 +144,7 @@ export async function POST(request: Request) {
               },
             });
 
-          // استفاده مجدد از پرداخت قبلی معتبر
+          // استفاده مجدد از لینک پرداخت معتبر قبلی
           if (
             latestTransaction &&
             latestTransaction.status === "PENDING" &&
@@ -156,25 +157,59 @@ export async function POST(request: Request) {
             };
           }
 
-          // اگر درخواست دیگری در حال ساخت باشد،
-          // اجازه ساخت درخواست دوم داده نمی‌شود.
           if (
             latestTransaction &&
             latestTransaction.status === "REQUESTING"
           ) {
-            return { type: "busy" as const };
+            const staleBefore = new Date(
+              Date.now() - REQUEST_LOCK_TIMEOUT_MS
+            );
+
+            // قفل تازه را آزاد نمی‌کنیم.
+            if (
+              latestTransaction.createdAt > staleBefore ||
+              latestTransaction.authority !== null
+            ) {
+              return { type: "busy" as const };
+            }
+
+            /*
+             * قفل قدیمی فقط با شرط وضعیت و زمان
+             * به FAILED تبدیل می‌شود.
+             */
+            const staleUpdate =
+              await tx.transaction.updateMany({
+                where: {
+                  id: latestTransaction.id,
+                  orderId: order.id,
+                  gateway: "ZARINPAL",
+                  status: "REQUESTING",
+                  authority: null,
+                  createdAt: {
+                    lte: staleBefore,
+                  },
+                },
+                data: {
+                  status: "FAILED",
+                },
+              });
+
+            if (staleUpdate.count !== 1) {
+              return { type: "busy" as const };
+            }
           }
 
-          // ساخت رکورد موقت برای جلوگیری از درخواست هم‌زمان
-          const newTransaction = await tx.transaction.create({
-            data: {
-              orderId: order.id,
-              amount: order.total,
-              status: "REQUESTING",
-              gateway: "ZARINPAL",
-              authority: null,
-            },
-          });
+          // ایجاد قفل جدید برای درخواست پرداخت
+          const newTransaction =
+            await tx.transaction.create({
+              data: {
+                orderId: order.id,
+                amount: order.total,
+                status: "REQUESTING",
+                gateway: "ZARINPAL",
+                authority: null,
+              },
+            });
 
           return {
             type: "locked" as const,
@@ -182,7 +217,8 @@ export async function POST(request: Request) {
           };
         },
         {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+          isolationLevel:
+            Prisma.TransactionIsolationLevel.Serializable,
         }
       );
     } catch (error) {
@@ -221,10 +257,8 @@ export async function POST(request: Request) {
     requestingTransactionId = lockResult.transactionId;
 
     /*
-     * مرحله دوم:
-     * ارسال درخواست به زرین‌پال خارج از تراکنش دیتابیس.
+     * ارسال درخواست به زرین‌پال
      */
-
     const callbackUrl = new URL("/payment/callback", baseUrl);
     callbackUrl.searchParams.set("orderId", String(order.id));
 
@@ -260,6 +294,8 @@ export async function POST(request: Request) {
         },
       });
 
+      requestingTransactionId = null;
+
       return NextResponse.json(
         { error: "ارتباط با درگاه پرداخت ناموفق بود." },
         { status: 502 }
@@ -289,6 +325,8 @@ export async function POST(request: Request) {
         },
       });
 
+      requestingTransactionId = null;
+
       return NextResponse.json(
         { error: "درگاه پرداخت نتوانست درخواست را ثبت کند." },
         { status: 502 }
@@ -298,11 +336,9 @@ export async function POST(request: Request) {
     const authority = data.data.authority;
 
     /*
-     * مرحله سوم:
-     * تبدیل وضعیت REQUESTING به PENDING
-     * و ذخیره authority دریافتی از زرین‌پال.
+     * ذخیره authority فقط در صورتی انجام می‌شود
+     * که قفل هنوز REQUESTING باشد.
      */
-
     const transactionUpdate =
       await prisma.transaction.updateMany({
         where: {
@@ -325,12 +361,14 @@ export async function POST(request: Request) {
         requestingTransactionId
       );
 
+      requestingTransactionId = null;
+
       return NextResponse.json(
         {
           error:
-            "درخواست پرداخت ثبت شد، اما ذخیره وضعیت آن کامل نشد. برای جلوگیری از پرداخت تکراری، دوباره درخواست ندهید.",
+            "وضعیت درخواست پرداخت تغییر کرده است. برای جلوگیری از پرداخت تکراری، دوباره درخواست ندهید.",
         },
-        { status: 500 }
+        { status: 409 }
       );
     }
 
@@ -348,16 +386,15 @@ export async function POST(request: Request) {
     console.error("PAYMENT REQUEST ERROR:", error);
 
     /*
-     * در خطای نامشخص شبکه، رکورد REQUESTING را
-     * عمداً آزاد نمی‌کنیم؛ ممکن است زرین‌پال درخواست
-     * را دریافت کرده باشد و آزادسازی قفل باعث
-     * ایجاد پرداخت تکراری شود.
+     * در خطای نامشخص شبکه، قفل را آزاد نمی‌کنیم.
+     * ممکن است درخواست به زرین‌پال رسیده باشد.
+     * قفل قدیمی بعد از مهلت تعیین‌شده قابل بازیابی است.
      */
 
     return NextResponse.json(
       {
         error:
-          "خطا در ایجاد درخواست پرداخت. وضعیت درخواست باید بررسی شود.",
+          "خطا در ایجاد درخواست پرداخت. کمی بعد دوباره تلاش کنید.",
       },
       { status: 500 }
     );

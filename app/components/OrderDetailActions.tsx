@@ -11,15 +11,20 @@ import {
   Minus,
   Clock,
   PackageCheck,
+  Banknote,
 } from "lucide-react";
 import toast from "react-hot-toast";
 
 export default function OrderDetailActions({
   orderId,
   currentStatus,
+  paymentMethod,
+  paymentStatus,
 }: {
   orderId: number;
   currentStatus: string;
+  paymentMethod: string;
+  paymentStatus: string;
   address: string;
 }) {
   const router = useRouter();
@@ -51,11 +56,41 @@ export default function OrderDetailActions({
         newStatus === "تحویل داده شده"
           ? "تحویل سفارش ثبت شد."
           : newStatus === "لغو شده"
-          ? "سفارش لغو شد."
-          : "سفارش تایید شد."
+            ? "سفارش لغو شد."
+            : "سفارش تایید شد."
       );
 
       setShowTimeModal(false);
+      router.refresh();
+    } catch {
+      toast.error("خطای شبکه یا سرور");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const markCashAsPaid = async () => {
+    if (!confirm("آیا مبلغ سفارش واقعاً از مشتری دریافت شده است؟")) {
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const res = await fetch(`/api/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ paymentStatus: "PAID" }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        toast.error(data.error || "ثبت دریافت وجه ناموفق بود.");
+        return;
+      }
+
+      toast.success("دریافت وجه نقدی ثبت شد.");
       router.refresh();
     } catch {
       toast.error("خطای شبکه یا سرور");
@@ -96,6 +131,24 @@ export default function OrderDetailActions({
 
   return (
     <div className="space-y-3 mt-4">
+      {paymentMethod === "CASH" &&
+        paymentStatus === "UNPAID" &&
+        currentStatus !== "لغو شده" && (
+          <button
+            onClick={markCashAsPaid}
+            disabled={loading}
+            className="w-full bg-emerald-600 text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Banknote size={20} />
+            ثبت دریافت وجه نقدی
+          </button>
+        )}
+
+      {paymentStatus === "PAID" && (
+        <div className="text-center bg-green-50 text-green-700 rounded-xl p-3 text-sm font-bold">
+          پرداخت این سفارش ثبت شده است.
+        </div>
+      )}
 
       {currentStatus === "جدید" && (
         <div className="flex gap-3">
@@ -152,7 +205,6 @@ export default function OrderDetailActions({
       {showTimeModal && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
           <div className="bg-white rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-
             <div className="text-center mb-6">
               <div className="bg-blue-50 text-blue-600 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-3">
                 <Clock size={32} />
@@ -166,6 +218,7 @@ export default function OrderDetailActions({
             <div className="flex items-center justify-between bg-slate-50 p-2 rounded-2xl mb-6 border border-slate-200">
               <button
                 onClick={() => setPrepTime((prev) => prev + 5)}
+                disabled={loading}
                 className="w-12 h-12 bg-white text-blue-600 rounded-xl flex items-center justify-center shadow-sm"
               >
                 <Plus size={24} />
@@ -177,6 +230,7 @@ export default function OrderDetailActions({
 
               <button
                 onClick={() => setPrepTime((prev) => Math.max(5, prev - 5))}
+                disabled={loading}
                 className="w-12 h-12 bg-white text-red-500 rounded-xl flex items-center justify-center shadow-sm"
               >
                 <Minus size={24} />
@@ -200,11 +254,9 @@ export default function OrderDetailActions({
                 انصراف
               </button>
             </div>
-
           </div>
         </div>
       )}
-
     </div>
   );
 }

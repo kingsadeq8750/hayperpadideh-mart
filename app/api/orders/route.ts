@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { createHash, randomBytes } from "node:crypto";
@@ -20,12 +19,16 @@ export async function POST(request: Request) {
 
     const customerName =
       typeof body.customerName === "string" ? body.customerName.trim() : "";
+
     const phone =
       typeof body.phone === "string" ? body.phone.trim() : "";
+
     const address =
       typeof body.address === "string" ? body.address.trim() : "";
+
     const customerNotes =
       typeof body.customerNotes === "string" ? body.customerNotes.trim() : "";
+
     const paymentMethod =
       typeof body.paymentMethod === "string"
         ? body.paymentMethod.toUpperCase()
@@ -41,7 +44,9 @@ export async function POST(request: Request) {
       address.length > 1000 ||
       customerNotes.length > 1000
     ) {
-      throw new OrderValidationError("نام، شماره تماس یا آدرس معتبر نیست.");
+      throw new OrderValidationError(
+        "نام، شماره تماس یا آدرس معتبر نیست."
+      );
     }
 
     if (!["CASH", "ONLINE"].includes(paymentMethod)) {
@@ -73,7 +78,9 @@ export async function POST(request: Request) {
     const longitude = Number(body.lng);
 
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
-      throw new OrderValidationError("مختصات موقعیت انتخاب‌شده معتبر نیست.");
+      throw new OrderValidationError(
+        "مختصات موقعیت انتخاب‌شده معتبر نیست."
+      );
     }
 
     const isInsideTehran =
@@ -101,14 +108,18 @@ export async function POST(request: Request) {
         quantity <= 0 ||
         quantity > 1000
       ) {
-        throw new OrderValidationError("شناسه محصول یا تعداد آن معتبر نیست.");
+        throw new OrderValidationError(
+          "شناسه محصول یا تعداد آن معتبر نیست."
+        );
       }
 
       const newQuantity =
         (requestedQuantities.get(productId) || 0) + quantity;
 
       if (!Number.isSafeInteger(newQuantity) || newQuantity > 1000) {
-        throw new OrderValidationError("تعداد درخواستی محصول بیش از حد مجاز است.");
+        throw new OrderValidationError(
+          "تعداد درخواستی محصول بیش از حد مجاز است."
+        );
       }
 
       requestedQuantities.set(productId, newQuantity);
@@ -138,6 +149,8 @@ export async function POST(request: Request) {
       );
     }
 
+    // توکن فقط برای سفارش آنلاین تولید می‌شود.
+    // نسخه اصلی فقط به درخواست‌کننده برگردانده می‌شود.
     const paymentToken =
       paymentMethod === "ONLINE"
         ? randomBytes(32).toString("hex")
@@ -147,6 +160,7 @@ export async function POST(request: Request) {
       ? createHash("sha256").update(paymentToken).digest("hex")
       : null;
 
+    // مهلت رزرو موجودی سفارش آنلاین: ۳۰ دقیقه
     const reservationExpiresAt =
       paymentMethod === "ONLINE"
         ? new Date(Date.now() + 30 * 60 * 1000)
@@ -202,7 +216,9 @@ export async function POST(request: Request) {
         const itemTotal = product.price * quantity;
 
         if (!Number.isSafeInteger(itemTotal)) {
-          throw new OrderValidationError("مبلغ سفارش بیش از حد مجاز است.");
+          throw new OrderValidationError(
+            "مبلغ سفارش بیش از حد مجاز است."
+          );
         }
 
         subtotal += itemTotal;
@@ -279,10 +295,13 @@ export async function POST(request: Request) {
         pointsDiscount = requestedPoints * 1000;
       }
 
-      const finalTotal = subtotal - couponDiscount - pointsDiscount;
+      const finalTotal =
+        subtotal - couponDiscount - pointsDiscount;
 
       if (!Number.isSafeInteger(finalTotal) || finalTotal < 0) {
-        throw new OrderValidationError("مبلغ نهایی سفارش معتبر نیست.");
+        throw new OrderValidationError(
+          "مبلغ نهایی سفارش معتبر نیست."
+        );
       }
 
       for (const [productId, quantity] of requestedQuantities) {
@@ -345,7 +364,8 @@ export async function POST(request: Request) {
           customerNotes: customerNotes || null,
           status: "جدید",
           paymentMethod,
-          paymentStatus: paymentMethod === "ONLINE" ? "PENDING" : "UNPAID",
+          paymentStatus:
+            paymentMethod === "ONLINE" ? "PENDING" : "UNPAID",
           pointsUsed: requestedPoints,
           pointsApplied: requestedPoints > 0,
           stockReserved: paymentMethod === "ONLINE",
@@ -355,6 +375,7 @@ export async function POST(request: Request) {
       });
     });
 
+    // هش محرمانه هرگز به مرورگر ارسال نمی‌شود.
     const {
       paymentTokenHash: storedHash,
       ...safeOrder
@@ -404,9 +425,17 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    const safeOrders = orders.map(
-      ({ paymentTokenHash, ...safeOrder }) => safeOrder
-    );
+    // حذف هش توکن پرداخت از تمام سفارش‌های برگشتی
+    const safeOrders = orders.map((order) => {
+      const {
+        paymentTokenHash,
+        ...safeOrder
+      } = order;
+
+      void paymentTokenHash;
+
+      return safeOrder;
+    });
 
     return NextResponse.json(safeOrders, { status: 200 });
   } catch (error) {

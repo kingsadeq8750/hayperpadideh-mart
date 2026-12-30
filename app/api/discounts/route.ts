@@ -1,9 +1,11 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "../../../lib/prisma";
 import { auth } from "../../../auth";
 
-// دریافت قوانین فعال تخفیف برای فروشگاه
+const headers = {
+  "Cache-Control": "private, no-store",
+};
+
 export async function GET() {
   try {
     const discounts = await prisma.globalDiscount.findMany({
@@ -17,35 +19,74 @@ export async function GET() {
       },
     });
 
-    return NextResponse.json(discounts, { status: 200 });
-  } catch (error) {
-    console.error("Discount GET error:", error);
+    return NextResponse.json(discounts, {
+      status: 200,
+      headers,
+    });
+  } catch {
     return NextResponse.json(
       { error: "خطا در دریافت قوانین تخفیف" },
-      { status: 500 }
+      { status: 500, headers }
     );
   }
 }
 
-// ثبت قانون جدید؛ فقط مدیر
 export async function POST(req: Request) {
   try {
     const session = await auth();
 
-    if (session?.user?.role !== "ADMIN") {
+    if (!session?.user?.id) {
       return NextResponse.json(
-        { error: "دسترسی غیرمجاز" },
-        { status: 403 }
+        { error: "ابتدا وارد حساب کاربری شوید" },
+        { status: 401, headers }
       );
     }
 
-    const body = await req.json();
+    const currentUser = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true },
+    });
+
+    if (currentUser?.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "دسترسی غیرمجاز" },
+        { status: 403, headers }
+      );
+    }
+
+    let body: unknown;
+
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: "ساختار درخواست نامعتبر است" },
+        { status: 400, headers }
+      );
+    }
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات ارسالی نامعتبر است" },
+        { status: 400, headers }
+      );
+    }
+
+    const data = body as {
+      title?: unknown;
+      minAmount?: unknown;
+      discountPercent?: unknown;
+    };
 
     const title =
-      typeof body.title === "string" ? body.title.trim() : "";
+      typeof data.title === "string" ? data.title.trim() : "";
 
-    const minAmount = Number(body.minAmount);
-    const discountPercent = Number(body.discountPercent);
+    const minAmount = Number(data.minAmount);
+    const discountPercent = Number(data.discountPercent);
 
     if (
       !title ||
@@ -58,7 +99,7 @@ export async function POST(req: Request) {
     ) {
       return NextResponse.json(
         { error: "اطلاعات تخفیف معتبر نیست" },
-        { status: 400 }
+        { status: 400, headers }
       );
     }
 
@@ -69,14 +110,23 @@ export async function POST(req: Request) {
         discountPercent,
         isActive: true,
       },
+      select: {
+        id: true,
+        title: true,
+        minAmount: true,
+        discountPercent: true,
+        isActive: true,
+      },
     });
 
-    return NextResponse.json(newDiscount, { status: 201 });
-  } catch (error) {
-    console.error("Discount POST error:", error);
+    return NextResponse.json(newDiscount, {
+      status: 201,
+      headers,
+    });
+  } catch {
     return NextResponse.json(
       { error: "خطا در ثبت قانون تخفیف" },
-      { status: 500 }
+      { status: 500, headers }
     );
   }
 }

@@ -20,6 +20,7 @@ export default function OrderDetailActions({
   currentStatus,
   paymentMethod,
   paymentStatus,
+  address,
 }: {
   orderId: number;
   currentStatus: string;
@@ -41,7 +42,7 @@ export default function OrderDetailActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           status: newStatus,
-          preparationTime: time,
+          ...(time ? { preparationTime: time } : {}),
         }),
       });
 

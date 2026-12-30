@@ -25,10 +25,8 @@ const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
 };
 
 function isOrderStatus(value: unknown): value is OrderStatus {
-  return (
-    typeof value === "string" &&
-    ALLOWED_STATUSES.includes(value as OrderStatus)
-  );
+  return typeof value === "string" &&
+    ALLOWED_STATUSES.includes(value as OrderStatus);
 }
 
 function parseOrderItems(items: Prisma.JsonValue | null) {
@@ -51,11 +49,9 @@ function parseOrderItems(items: Prisma.JsonValue | null) {
     const quantity = Number(item.quantity);
 
     if (
-      !Number.isSafeInteger(id) ||
-      id <= 0 ||
+      !Number.isSafeInteger(id) || id <= 0 ||
       !Number.isSafeInteger(quantity) ||
-      quantity <= 0 ||
-      quantity > 1000
+      quantity <= 0 || quantity > 1000
     ) {
       throw new Error("شناسه یا تعداد یکی از اقلام سفارش معتبر نیست.");
     }
@@ -71,10 +67,19 @@ export async function PATCH(
   try {
     const session = await auth();
 
-    if (
-      !session?.user?.id ||
-      !["ADMIN", "STAFF"].includes(session.user.role)
-    ) {
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "ابتدا وارد حساب کاربری شوید." },
+        { status: 401 }
+      );
+    }
+
+    const staff = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true },
+    });
+
+    if (!staff || !["ADMIN", "STAFF"].includes(staff.role)) {
       return NextResponse.json(
         { error: "دسترسی غیرمجاز" },
         { status: 403 }
@@ -104,6 +109,7 @@ export async function PATCH(
       "status",
       "preparationTime",
       "trackingCode",
+      "paymentStatus",
     ];
 
     if (Object.keys(body).some((key) => !allowedKeys.includes(key))) {
@@ -116,17 +122,33 @@ export async function PATCH(
     const hasStatus = body.status !== undefined;
     const hasPreparationTime = body.preparationTime !== undefined;
     const hasTrackingCode = body.trackingCode !== undefined;
+    const hasPaymentStatus = body.paymentStatus !== undefined;
 
-    if (!hasStatus && !hasPreparationTime && !hasTrackingCode) {
+    if (
+      !hasStatus &&
+      !hasPreparationTime &&
+      !hasTrackingCode &&
+      !hasPaymentStatus
+    ) {
       return NextResponse.json(
         { error: "هیچ تغییری ارسال نشده است." },
         { status: 400 }
       );
     }
 
+    if (
+      hasPaymentStatus &&
+      body.paymentStatus !== "PAID"
+    ) {
+      return NextResponse.json(
+        { error: "وضعیت پرداخت ارسالی مجاز نیست." },
+        { status: 400 }
+      );
+    }
+
     if (hasStatus && !isOrderStatus(body.status)) {
       return NextResponse.json(
-        { error: "وضعیت سفارش در فهرست وضعیت‌های مجاز نیست." },
+        { error: "وضعیت سفارش معتبر نیست." },
         { status: 400 }
       );
     }
@@ -180,18 +202,35 @@ export async function PATCH(
       }
 
       if (!isOrderStatus(oldOrder.status)) {
-        throw new Error(
-          "وضعیت فعلی سفارش ناشناخته است؛ ابتدا باید وضعیت آن بررسی شود."
-        );
+        throw new Error("وضعیت فعلی سفارش ناشناخته است.");
       }
 
+      const isOnlyPaymentUpdate =
+        hasPaymentStatus &&
+        !hasStatus &&
+        !hasPreparationTime &&
+        !hasTrackingCode;
+
       if (
-        oldOrder.status === "تحویل داده شده" ||
-        oldOrder.status === "لغو شده"
+        !isOnlyPaymentUpdate &&
+        (oldOrder.status === "تحویل داده شده" ||
+          oldOrder.status === "لغو شده")
       ) {
         throw new Error(
           "سفارش نهایی شده و امکان تغییر وضعیت آن وجود ندارد."
         );
+      }
+
+      if (hasPaymentStatus) {
+        if (
+          oldOrder.paymentMethod !== "CASH" ||
+          oldOrder.paymentStatus !== "UNPAID" ||
+          oldOrder.status === "لغو شده"
+        ) {
+          throw new Error(
+            "ثبت دریافت وجه فقط برای سفارش نقدی پرداخت‌نشده و لغونشده مجاز است."
+          );
+        }
       }
 
       const nextStatus: OrderStatus = hasStatus
@@ -211,11 +250,7 @@ export async function PATCH(
       const isOnline = oldOrder.paymentMethod === "ONLINE";
       const isPaid = oldOrder.paymentStatus === "PAID";
 
-      if (
-        isOnline &&
-        !isPaid &&
-        nextStatus !== oldOrder.status
-      ) {
+      if (isOnline && !isPaid && nextStatus !== oldOrder.status) {
         throw new Error(
           "سفارش آنلاین تا زمان تأیید پرداخت قابل تغییر وضعیت نیست."
         );
@@ -223,13 +258,11 @@ export async function PATCH(
 
       if (
         nextStatus === "لغو شده" &&
-        (
-          oldOrder.paymentMethod !== "CASH" ||
-          oldOrder.paymentStatus !== "UNPAID"
-        )
+        (oldOrder.paymentMethod !== "CASH" ||
+          oldOrder.paymentStatus !== "UNPAID")
       ) {
         throw new Error(
-          "لغو این سفارش از این مسیر مجاز نیست؛ وضعیت پرداخت باید جداگانه بررسی شود."
+          "لغو این سفارش از این مسیر مجاز نیست؛ وضعیت پرداخت باید بررسی شود."
         );
       }
 
@@ -263,7 +296,7 @@ export async function PATCH(
 
           if (!product) {
             throw new Error(
-              "یکی از محصولات سفارش در پایگاه داده پیدا نشد؛ لغو انجام نشد."
+              "یکی از محصولات سفارش پیدا نشد؛ لغو انجام نشد."
             );
           }
 
@@ -303,6 +336,7 @@ export async function PATCH(
 
       const updateData: {
         status?: string;
+        paymentStatus?: string;
         preparationTime?: string | null;
         trackingCode?: string | null;
         stockReserved?: boolean;
@@ -310,14 +344,11 @@ export async function PATCH(
         pointsApplied?: boolean;
       } = {};
 
-      if (hasStatus) {
-        updateData.status = nextStatus;
-      }
-
+      if (hasStatus) updateData.status = nextStatus;
+      if (hasPaymentStatus) updateData.paymentStatus = "PAID";
       if (hasPreparationTime) {
         updateData.preparationTime = preparationTime!;
       }
-
       if (hasTrackingCode) {
         updateData.trackingCode = trackingCode!;
       }
@@ -333,13 +364,14 @@ export async function PATCH(
           id: orderId,
           status: oldOrder.status,
           paymentStatus: oldOrder.paymentStatus,
+          paymentMethod: oldOrder.paymentMethod,
         },
         data: updateData,
       });
 
       if (updated.count !== 1) {
         throw new Error(
-          "سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی و دوباره بررسی کنید."
+          "سفارش هم‌زمان تغییر کرده است؛ صفحه را تازه‌سازی کنید."
         );
       }
 
@@ -362,6 +394,16 @@ export async function PATCH(
             },
           });
         }
+      }
+
+      if (hasPaymentStatus) {
+        await tx.adminLog.create({
+          data: {
+            userId: session.user.id,
+            action: "ثبت دریافت وجه نقدی",
+            details: `دریافت مبلغ ${oldOrder.total} تومان برای سفارش #${orderId} ثبت شد.`,
+          },
+        });
       }
 
       return tx.order.findUnique({

@@ -138,8 +138,6 @@ export async function POST(request: Request) {
       );
     }
 
-    // توکن فقط برای سفارش آنلاین تولید می‌شود.
-    // نسخه اصلی فقط به درخواست‌کننده برگردانده می‌شود.
     const paymentToken =
       paymentMethod === "ONLINE"
         ? randomBytes(32).toString("hex")
@@ -149,7 +147,6 @@ export async function POST(request: Request) {
       ? createHash("sha256").update(paymentToken).digest("hex")
       : null;
 
-    // مهلت رزرو موجودی سفارش آنلاین: ۳۰ دقیقه
     const reservationExpiresAt =
       paymentMethod === "ONLINE"
         ? new Date(Date.now() + 30 * 60 * 1000)
@@ -358,7 +355,6 @@ export async function POST(request: Request) {
       });
     });
 
-    // هش محرمانه هرگز به مرورگر ارسال نمی‌شود.
     const {
       paymentTokenHash: storedHash,
       ...safeOrder
@@ -408,7 +404,11 @@ export async function GET() {
       orderBy: { createdAt: "desc" },
     });
 
-    return NextResponse.json(orders, { status: 200 });
+    const safeOrders = orders.map(
+      ({ paymentTokenHash, ...safeOrder }) => safeOrder
+    );
+
+    return NextResponse.json(safeOrders, { status: 200 });
   } catch (error) {
     console.error("GET ORDERS ERROR:", error);
 

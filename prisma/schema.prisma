@@ -240,3 +240,14 @@ model VerificationToken {
 
   @@unique([identifier, token])
 }
+
+model LoginRateLimit {
+  key             String   @id @db.VarChar(64)
+  attempts        Int      @default(0)
+  windowStartedAt DateTime @default(now())
+  blockedUntil    DateTime?
+  updatedAt       DateTime @updatedAt
+
+  @@index([blockedUntil])
+}
+

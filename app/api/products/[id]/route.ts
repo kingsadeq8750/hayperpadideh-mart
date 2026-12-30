@@ -25,7 +25,33 @@ function isNotFound(error: unknown) {
   );
 }
 
-// دریافت اطلاعات محصول برای چاپ لیبل
+function validText(value: unknown, min: number, max: number): value is string {
+  return (
+    typeof value === "string" &&
+    value.trim().length >= min &&
+    value.trim().length <= max
+  );
+}
+
+async function getCurrentUser() {
+  const session = await auth();
+  const userId = session?.user?.id;
+
+  if (!userId) return null;
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, role: true },
+  });
+
+  if (!user || !["ADMIN", "STAFF"].includes(user.role)) {
+    return null;
+  }
+
+  return user;
+}
+
+// دریافت اطلاعات محصول برای چاپ لیبل؛ فقط ADMIN
 export async function GET(
   request: Request,
   { params }: RouteContext
@@ -33,7 +59,19 @@ export async function GET(
   try {
     const session = await auth();
 
-    if (session?.user?.role !== "ADMIN") {
+    if (!session?.user?.id) {
+      return NextResponse.json(
+        { error: "لطفاً وارد حساب کاربری شوید" },
+        { status: 401 }
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true },
+    });
+
+    if (user?.role !== "ADMIN") {
       return NextResponse.json(
         { error: "دسترسی غیرمجاز" },
         { status: 403 }
@@ -70,10 +108,10 @@ export async function GET(
       );
     }
 
-    return NextResponse.json(product);
-  } catch (error) {
-    console.error("GET PRODUCT ERROR:", error);
-
+    return NextResponse.json(product, {
+      headers: { "Cache-Control": "no-store" },
+    });
+  } catch {
     return NextResponse.json(
       { error: "خطا در دریافت اطلاعات محصول" },
       { status: 500 }
@@ -87,12 +125,9 @@ export async function PATCH(
   { params }: RouteContext
 ) {
   try {
-    const session = await auth();
+    const user = await getCurrentUser();
 
-    if (
-      !session?.user?.id ||
-      !["ADMIN", "STAFF"].includes(session.user.role)
-    ) {
+    if (!user) {
       return NextResponse.json(
         { error: "دسترسی غیرمجاز" },
         { status: 403 }
@@ -109,18 +144,18 @@ export async function PATCH(
       );
     }
 
-    let rawBody: unknown;
+    let body: unknown;
 
     try {
-      rawBody = await request.json();
+      body = await request.json();
     } catch {
       return NextResponse.json(
-        { error: "اطلاعات ارسالی معتبر نیست" },
+        { error: "اطلاعات ارسالی نامعتبر است" },
         { status: 400 }
       );
     }
 
-    if (!isRecord(rawBody)) {
+    if (!isRecord(body)) {
       return NextResponse.json(
         { error: "ساختار اطلاعات نامعتبر است" },
         { status: 400 }
@@ -137,19 +172,23 @@ export async function PATCH(
       "image",
     ];
 
-    if (Object.keys(rawBody).some(
-      (key) => !allowedFields.includes(key)
-    )) {
+    const keys = Object.keys(body);
+
+    if (
+      keys.length === 0 ||
+      keys.some((key) => !allowedFields.includes(key))
+    ) {
       return NextResponse.json(
-        { error: "فیلد غیرمجاز ارسال شده است" },
+        { error: "فیلدهای ارسالی نامعتبر هستند" },
         { status: 400 }
       );
     }
 
-    if (session.user.role === "STAFF") {
+    // STAFF فقط اجازه تغییر وضعیت فعال/غیرفعال را دارد
+    if (user.role === "STAFF") {
       if (
-        Object.keys(rawBody).length !== 1 ||
-        typeof rawBody.isActive !== "boolean"
+        keys.length !== 1 ||
+        typeof body.isActive !== "boolean"
       ) {
         return NextResponse.json(
           { error: "کارمندان فقط مجاز به تغییر وضعیت محصول هستند" },
@@ -160,95 +199,90 @@ export async function PATCH(
 
     const data: Prisma.ProductUpdateInput = {};
 
-    if ("isActive" in rawBody) {
-      if (typeof rawBody.isActive !== "boolean") {
+    if ("isActive" in body) {
+      if (typeof body.isActive !== "boolean") {
         return NextResponse.json(
           { error: "وضعیت محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.isActive = rawBody.isActive;
+      data.isActive = body.isActive;
     }
 
-    if ("name" in rawBody) {
-      if (typeof rawBody.name !== "string" || !rawBody.name.trim()) {
+    if ("name" in body) {
+      if (!validText(body.name, 1, 200)) {
         return NextResponse.json(
           { error: "نام محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.name = rawBody.name.trim();
+      data.name = body.name.trim();
     }
 
-    if ("price" in rawBody) {
+    if ("price" in body) {
       if (
-        typeof rawBody.price !== "number" ||
-        !Number.isSafeInteger(rawBody.price) ||
-        rawBody.price < 0
+        typeof body.price !== "number" ||
+        !Number.isSafeInteger(body.price) ||
+        body.price <= 0
       ) {
         return NextResponse.json(
           { error: "قیمت محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.price = rawBody.price;
+      data.price = body.price;
     }
 
-    if ("stock" in rawBody) {
+    if ("stock" in body) {
       if (
-        typeof rawBody.stock !== "number" ||
-        !Number.isSafeInteger(rawBody.stock) ||
-        rawBody.stock < 0
+        typeof body.stock !== "number" ||
+        !Number.isSafeInteger(body.stock) ||
+        body.stock < 0 ||
+        body.stock > 1000000000
       ) {
         return NextResponse.json(
           { error: "موجودی محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.stock = rawBody.stock;
+      data.stock = body.stock;
     }
 
-    if ("description" in rawBody) {
+    if ("description" in body) {
       if (
-        rawBody.description !== null &&
-        typeof rawBody.description !== "string"
+        body.description !== null &&
+        (typeof body.description !== "string" ||
+          body.description.length > 5000)
       ) {
         return NextResponse.json(
           { error: "توضیحات محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.description = rawBody.description;
+      data.description = body.description;
     }
 
-    if ("category" in rawBody) {
-      if (typeof rawBody.category !== "string") {
+    if ("category" in body) {
+      if (!validText(body.category, 1, 100)) {
         return NextResponse.json(
-          { error: "دسته‌بندی نامعتبر است" },
+          { error: "دسته‌بندی محصول نامعتبر است" },
           { status: 400 }
         );
       }
-      data.category = rawBody.category;
+      data.category = body.category.trim();
     }
 
-    if ("image" in rawBody) {
+    if ("image" in body) {
       if (
-        rawBody.image !== null &&
-        typeof rawBody.image !== "string"
+        body.image !== null &&
+        (typeof body.image !== "string" || body.image.length > 2048)
       ) {
         return NextResponse.json(
           { error: "آدرس تصویر نامعتبر است" },
           { status: 400 }
         );
       }
-      data.image = rawBody.image;
-    }
-
-    if (Object.keys(data).length === 0) {
-      return NextResponse.json(
-        { error: "هیچ تغییری ارسال نشده است" },
-        { status: 400 }
-      );
+      data.image = body.image;
     }
 
     const oldProduct = await prisma.product.findUnique({
@@ -267,29 +301,34 @@ export async function PATCH(
       data,
     });
 
-    const changes: string[] = [];
+    try {
+      const changes: string[] = [];
 
-    for (const key of Object.keys(data) as Array<keyof typeof data>) {
-      const oldValue = oldProduct[key as keyof typeof oldProduct];
-      const newValue = updatedProduct[key as keyof typeof updatedProduct];
+      for (const key of Object.keys(data) as Array<keyof typeof data>) {
+        const oldValue = oldProduct[key as keyof typeof oldProduct];
+        const newValue = updatedProduct[key as keyof typeof updatedProduct];
 
-      if (oldValue !== newValue) {
-        changes.push(
-          `${String(key)}: "${String(oldValue)}" به "${String(newValue)}"`
+        if (oldValue !== newValue) {
+          changes.push(
+            `${String(key)} تغییر کرد`
+          );
+        }
+      }
+
+      if (changes.length > 0) {
+        await logAction(
+          user.id,
+          "ویرایش محصول",
+          `محصول "${updatedProduct.name}" (کد: ${productId})؛ ${changes.join(" | ")}`
         );
       }
+    } catch {
+      console.error("PRODUCT UPDATE LOG FAILED");
     }
 
-    if (changes.length > 0) {
-      await logAction(
-        session.user.id,
-        "ویرایش محصول",
-        `محصول "${updatedProduct.name}" (کد: ${productId})؛ تغییرات: ${changes.join(" | ")}`
-      );
-    }
-
-    return NextResponse.json(updatedProduct);
-
+    return NextResponse.json(updatedProduct, {
+      headers: { "Cache-Control": "no-store" },
+    });
   } catch (error) {
     if (isNotFound(error)) {
       return NextResponse.json(
@@ -298,7 +337,7 @@ export async function PATCH(
       );
     }
 
-    console.error("PATCH PRODUCT ERROR:", error);
+    console.error("PATCH PRODUCT ERROR");
 
     return NextResponse.json(
       { error: "خطا در ویرایش محصول" },
@@ -307,7 +346,7 @@ export async function PATCH(
   }
 }
 
-// حذف محصول فقط توسط مدیر ارشد
+// حذف امن: غیرفعال‌سازی به‌جای حذف فیزیکی
 export async function DELETE(
   request: Request,
   { params }: RouteContext
@@ -315,12 +354,21 @@ export async function DELETE(
   try {
     const session = await auth();
 
-    if (
-      !session?.user?.id ||
-      session.user.role !== "ADMIN"
-    ) {
+    if (!session?.user?.id) {
       return NextResponse.json(
-        { error: "فقط مدیر ارشد می‌تواند محصول را حذف کند" },
+        { error: "لطفاً وارد حساب کاربری شوید" },
+        { status: 401 }
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { id: true, role: true },
+    });
+
+    if (user?.role !== "ADMIN") {
+      return NextResponse.json(
+        { error: "فقط مدیر مجاز به حذف محصول است" },
         { status: 403 }
       );
     }
@@ -337,10 +385,7 @@ export async function DELETE(
 
     const product = await prisma.product.findUnique({
       where: { id: productId },
-      select: {
-        id: true,
-        name: true,
-      },
+      select: { id: true, name: true, isActive: true },
     });
 
     if (!product) {
@@ -350,18 +395,33 @@ export async function DELETE(
       );
     }
 
-    await prisma.product.delete({
-      where: { id: productId },
-    });
+    if (product.isActive) {
+      await prisma.product.update({
+        where: { id: productId },
+        data: { isActive: false },
+      });
 
-    await logAction(
-      session.user.id,
-      "حذف محصول",
-      `محصول "${product.name}" (کد: ${productId}) توسط مدیر حذف شد.`
+      try {
+        await logAction(
+          user.id,
+          "غیرفعال‌سازی محصول",
+          `محصول "${product.name}" (کد: ${productId}) غیرفعال شد.`
+        );
+      } catch {
+        console.error("PRODUCT DEACTIVATION LOG FAILED");
+      }
+    }
+
+    return NextResponse.json(
+      {
+        success: true,
+        deactivated: true,
+        message: "محصول غیرفعال شد و سوابق آن حفظ شدند",
+      },
+      {
+        headers: { "Cache-Control": "no-store" },
+      }
     );
-
-    return NextResponse.json({ success: true });
-
   } catch (error) {
     if (isNotFound(error)) {
       return NextResponse.json(
@@ -370,10 +430,10 @@ export async function DELETE(
       );
     }
 
-    console.error("DELETE PRODUCT ERROR:", error);
+    console.error("DELETE PRODUCT ERROR");
 
     return NextResponse.json(
-      { error: "خطا در حذف محصول" },
+      { error: "خطا در غیرفعال‌سازی محصول" },
       { status: 500 }
     );
   }

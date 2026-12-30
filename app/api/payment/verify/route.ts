@@ -1,4 +1,3 @@
-
 import { NextResponse } from "next/server";
 import { prisma } from "../../../../lib/prisma";
 
@@ -15,9 +14,33 @@ type ZarinpalResponse = {
   };
 };
 
+const headers = {
+  "Cache-Control": "private, no-store",
+};
+
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as VerifyRequest;
+    let body: VerifyRequest;
+
+    try {
+      body = (await request.json()) as VerifyRequest;
+    } catch {
+      return NextResponse.json(
+        { error: "اطلاعات بازگشت از درگاه نامعتبر است." },
+        { status: 400, headers }
+      );
+    }
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return NextResponse.json(
+        { error: "ساختار درخواست نامعتبر است." },
+        { status: 400, headers }
+      );
+    }
 
     const orderId = Number(body.orderId);
     const authority = body.authority;
@@ -33,7 +56,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "اطلاعات بازگشت از درگاه معتبر نیست." },
-        { status: 400 }
+        { status: 400, headers }
       );
     }
 
@@ -43,15 +66,26 @@ export async function POST(request: Request) {
         authority,
         gateway: "ZARINPAL",
       },
-      include: {
-        order: true,
+      select: {
+        id: true,
+        amount: true,
+        status: true,
+        order: {
+          select: {
+            id: true,
+            total: true,
+            paymentMethod: true,
+            paymentStatus: true,
+            stockReserved: true,
+          },
+        },
       },
     });
 
     if (!transaction) {
       return NextResponse.json(
         { error: "تراکنش معتبر برای این سفارش پیدا نشد." },
-        { status: 404 }
+        { status: 404, headers }
       );
     }
 
@@ -64,7 +98,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "اطلاعات سفارش و تراکنش معتبر نیست." },
-        { status: 400 }
+        { status: 400, headers }
       );
     }
 
@@ -74,7 +108,7 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { success: true, alreadyVerified: true },
-        { status: 200 }
+        { status: 200, headers }
       );
     }
 
@@ -84,14 +118,14 @@ export async function POST(request: Request) {
     ) {
       return NextResponse.json(
         { error: "وضعیت سفارش اجازه تأیید پرداخت را نمی‌دهد." },
-        { status: 409 }
+        { status: 409, headers }
       );
     }
 
     if (!order.stockReserved) {
       return NextResponse.json(
         { error: "رزرو موجودی این سفارش معتبر نیست." },
-        { status: 409 }
+        { status: 409, headers }
       );
     }
 
@@ -102,53 +136,72 @@ export async function POST(request: Request) {
           pending: true,
           message: "پرداخت هنوز از سمت درگاه تأیید نشده است.",
         },
-        { status: 202 }
+        { status: 202, headers }
       );
     }
 
     const merchantId = process.env.ZARINPAL_MERCHANT_ID;
 
     if (!merchantId) {
-      console.error("ZARINPAL MERCHANT ID IS NOT CONFIGURED");
-
       return NextResponse.json(
         { error: "تنظیمات درگاه پرداخت کامل نیست." },
-        { status: 500 }
+        { status: 500, headers }
       );
     }
 
-    const response = await fetch(
-      "https://sandbox.zarinpal.com/pg/v4/payment/verify.json",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
-        body: JSON.stringify({
-          merchant_id: merchantId,
-          amount: transaction.amount * 10,
-          authority,
-        }),
-        cache: "no-store",
-        signal: AbortSignal.timeout(15000),
-      }
-    );
+    let response: Response;
 
-    if (!response.ok) {
-      console.error("ZARINPAL VERIFY HTTP ERROR:", response.status);
-
+    try {
+      response = await fetch(
+        "https://sandbox.zarinpal.com/pg/v4/payment/verify.json",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({
+            merchant_id: merchantId,
+            amount: transaction.amount * 10,
+            authority,
+          }),
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        }
+      );
+    } catch {
       return NextResponse.json(
         {
           pending: true,
           error: "ارتباط با درگاه برقرار نشد؛ وضعیت پرداخت مشخص نیست.",
         },
-        { status: 502 }
+        { status: 502, headers }
       );
     }
 
-    const gatewayData =
-      (await response.json()) as ZarinpalResponse;
+    if (!response.ok) {
+      return NextResponse.json(
+        {
+          pending: true,
+          error: "ارتباط با درگاه برقرار نشد؛ وضعیت پرداخت مشخص نیست.",
+        },
+        { status: 502, headers }
+      );
+    }
+
+    let gatewayData: ZarinpalResponse;
+
+    try {
+      gatewayData = (await response.json()) as ZarinpalResponse;
+    } catch {
+      return NextResponse.json(
+        {
+          pending: true,
+          error: "پاسخ درگاه قابل بررسی نیست.",
+        },
+        { status: 202, headers }
+      );
+    }
 
     const gatewayCode = gatewayData?.data?.code;
     const refId = gatewayData?.data?.ref_id;
@@ -163,7 +216,7 @@ export async function POST(request: Request) {
           pending: true,
           error: "درگاه پرداخت را تأیید نکرد؛ سفارش در انتظار بررسی است.",
         },
-        { status: 202 }
+        { status: 202, headers }
       );
     }
 
@@ -228,14 +281,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json(
       { success: true },
-      { status: 200 }
+      { status: 200, headers }
     );
-  } catch (error) {
-    console.error("PAYMENT VERIFY ERROR:", error);
-
+  } catch {
     return NextResponse.json(
       { error: "خطا در بررسی و ثبت نتیجه پرداخت." },
-      { status: 500 }
+      { status: 500, headers }
     );
   }
 }

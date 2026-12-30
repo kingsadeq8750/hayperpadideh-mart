@@ -19,6 +19,71 @@ import { redirect } from "next/navigation";
 
 type ReportRange = "today" | "7days" | "30days";
 
+const TEHRAN_TIME_ZONE = "Asia/Tehran";
+
+function getTehranParts(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TEHRAN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  return {
+    year: get("year"),
+    month: get("month"),
+    day: get("day"),
+  };
+}
+
+function tehranMidnightToUtc(
+  year: number,
+  month: number,
+  day: number
+): Date {
+  const guess = new Date(Date.UTC(year, month - 1, day));
+
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: TEHRAN_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(guess);
+
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value);
+
+  const representedAsUtc = Date.UTC(
+    get("year"),
+    get("month") - 1,
+    get("day"),
+    get("hour"),
+    get("minute"),
+    get("second")
+  );
+
+  const offset = representedAsUtc - guess.getTime();
+
+  return new Date(guess.getTime() - offset);
+}
+
+function getTehranDateKey(date: Date): string {
+  const { year, month, day } = getTehranParts(date);
+
+  return [
+    year,
+    String(month).padStart(2, "0"),
+    String(day).padStart(2, "0"),
+  ].join("-");
+}
+
 export default async function SalesReportPage({
   searchParams,
 }: {
@@ -30,7 +95,6 @@ export default async function SalesReportPage({
     redirect("/admin/orders");
   }
 
-  // بررسی نقش واقعی کاربر از دیتابیس
   const currentUser = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: { role: true },
@@ -54,17 +118,32 @@ export default async function SalesReportPage({
     ? (params.range as ReportRange)
     : "30days";
 
-  // تعیین بازه زمانی
   const now = new Date();
-  const startDate = new Date(now);
-  startDate.setHours(0, 0, 0, 0);
 
   const daysCount =
     range === "today" ? 1 : range === "7days" ? 7 : 30;
 
-  startDate.setDate(startDate.getDate() - (daysCount - 1));
+  // محاسبه شروع بازه بر اساس تقویم و ساعت تهران
+  const tehranToday = getTehranParts(now);
 
-  // فقط سفارش‌های پرداخت‌شده و لغونشده
+  const firstDay = new Date(
+    Date.UTC(
+      tehranToday.year,
+      tehranToday.month - 1,
+      tehranToday.day - (daysCount - 1)
+    )
+  );
+
+  const startYear = firstDay.getUTCFullYear();
+  const startMonth = firstDay.getUTCMonth() + 1;
+  const startDay = firstDay.getUTCDate();
+
+  const startDate = tehranMidnightToUtc(
+    startYear,
+    startMonth,
+    startDay
+  );
+
   const paidOrderWhere = {
     paymentStatus: "PAID",
     status: { not: "لغو شده" },
@@ -74,54 +153,59 @@ export default async function SalesReportPage({
     },
   };
 
-  // محاسبه مجموع فروش و تعداد سفارش در دیتابیس
-  const salesAggregate = await prisma.order.aggregate({
-    where: paidOrderWhere,
-    _sum: {
-      total: true,
-    },
-    _count: {
-      id: true,
-    },
-  });
+  const [
+    salesAggregate,
+    totalUsers,
+    paidOrders,
+  ] = await Promise.all([
+    prisma.order.aggregate({
+      where: paidOrderWhere,
+      _sum: {
+        total: true,
+      },
+      _count: {
+        id: true,
+      },
+    }),
+
+    // فقط مشتریان؛ مدیران و کارکنان شمرده نمی‌شوند.
+    prisma.user.count({
+      where: {
+        role: "USER",
+      },
+    }),
+
+    // سفارش‌ها فقط یک بار خوانده می‌شوند.
+    prisma.order.findMany({
+      where: paidOrderWhere,
+      select: {
+        createdAt: true,
+        total: true,
+        items: true,
+      },
+      orderBy: {
+        createdAt: "asc",
+      },
+    }),
+  ]);
 
   const totalRevenue = salesAggregate._sum.total ?? 0;
   const totalOrdersCount = salesAggregate._count.id;
+
   const averageOrderValue =
     totalOrdersCount > 0
       ? totalRevenue / totalOrdersCount
       : 0;
 
-  // تعداد کل کاربران
-  const totalUsers = await prisma.user.count();
-
-  // فقط اطلاعات لازم برای نمودار و محصولات پرفروش دریافت می‌شود
-  const paidOrders = await prisma.order.findMany({
-    where: paidOrderWhere,
-    select: {
-      createdAt: true,
-      items: true,
-    },
-    orderBy: {
-      createdAt: "asc",
-    },
-  });
-
-  // محاسبه فروش محصولات و داده‌های نمودار در یک پیمایش
   const productSales: Record<string, number> = {};
+
   const dailySales: Record<
     string,
     { total: number; count: number }
   > = {};
 
   for (const order of paidOrders) {
-    const orderDate = new Date(order.createdAt);
-
-    const dateKey = [
-      orderDate.getFullYear(),
-      String(orderDate.getMonth() + 1).padStart(2, "0"),
-      String(orderDate.getDate()).padStart(2, "0"),
-    ].join("-");
+    const dateKey = getTehranDateKey(order.createdAt);
 
     if (!dailySales[dateKey]) {
       dailySales[dateKey] = {
@@ -130,8 +214,7 @@ export default async function SalesReportPage({
       };
     }
 
-    // مبلغ فروش از aggregate دیتابیس محاسبه شده است.
-    // این بخش فقط تعداد سفارش روزانه را می‌شمارد.
+    dailySales[dateKey].total += order.total;
     dailySales[dateKey].count += 1;
 
     if (Array.isArray(order.items)) {
@@ -164,45 +247,30 @@ export default async function SalesReportPage({
     }
   }
 
-  // برای محاسبه مبلغ روزانه، سفارش‌ها با مبلغ لازم دریافت می‌شوند.
-  const ordersForDailyTotals = await prisma.order.findMany({
-    where: paidOrderWhere,
-    select: {
-      createdAt: true,
-      total: true,
-    },
-  });
-
-  for (const order of ordersForDailyTotals) {
-    const orderDate = new Date(order.createdAt);
-
-    const dateKey = [
-      orderDate.getFullYear(),
-      String(orderDate.getMonth() + 1).padStart(2, "0"),
-      String(orderDate.getDate()).padStart(2, "0"),
-    ].join("-");
-
-    if (dailySales[dateKey]) {
-      dailySales[dateKey].total += order.total;
-    }
-  }
-
   const topProducts = Object.entries(productSales)
     .map(([name, value]) => ({ name, value }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 5);
 
-  // آماده‌سازی داده‌های نمودار
   const chartData = [];
 
-  for (let i = daysCount - 1; i >= 0; i--) {
-    const date = new Date(startDate);
-    date.setDate(startDate.getDate() + (daysCount - 1 - i));
+  for (let i = 0; i < daysCount; i++) {
+    const date = new Date(
+      Date.UTC(
+        startYear,
+        startMonth - 1,
+        startDay + i
+      )
+    );
+
+    const year = date.getUTCFullYear();
+    const month = date.getUTCMonth() + 1;
+    const day = date.getUTCDate();
 
     const dateKey = [
-      date.getFullYear(),
-      String(date.getMonth() + 1).padStart(2, "0"),
-      String(date.getDate()).padStart(2, "0"),
+      year,
+      String(month).padStart(2, "0"),
+      String(day).padStart(2, "0"),
     ].join("-");
 
     const dayData = dailySales[dateKey] || {
@@ -212,6 +280,7 @@ export default async function SalesReportPage({
 
     chartData.push({
       date: date.toLocaleDateString("fa-IR", {
+        timeZone: "UTC",
         month: "numeric",
         day: "numeric",
       }),
@@ -341,7 +410,7 @@ export default async function SalesReportPage({
           </div>
           <div className="flex items-center gap-2 text-slate-500 mb-2 relative z-10">
             <Users size={18} className="text-orange-500" />
-            <span className="text-sm font-bold">کل کاربران</span>
+            <span className="text-sm font-bold">تعداد مشتریان</span>
           </div>
           <span className="text-xl md:text-2xl font-black text-slate-800 relative z-10">
             {totalUsers.toLocaleString("fa-IR")}{" "}

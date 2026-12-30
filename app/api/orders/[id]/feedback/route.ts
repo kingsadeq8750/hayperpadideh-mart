@@ -8,7 +8,6 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    // 1. بررسی ورود کاربر
     const session = await auth();
 
     if (!session?.user?.id) {
@@ -18,7 +17,6 @@ export async function POST(
       );
     }
 
-    // 2. بررسی شناسه سفارش
     const { id } = await params;
     const orderId = Number(id);
 
@@ -29,15 +27,36 @@ export async function POST(
       );
     }
 
-    // 3. دریافت اطلاعات ارسالی
-    const body = await request.json();
-    const { rating, comment } = body;
+    let body: unknown;
 
-    // 4. اعتبارسنجی امتیاز
+    try {
+      body = await request.json();
+    } catch {
+      return NextResponse.json(
+        { error: "ساختار درخواست معتبر نیست." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      !body ||
+      typeof body !== "object" ||
+      Array.isArray(body)
+    ) {
+      return NextResponse.json(
+        { error: "اطلاعات ارسالی معتبر نیست." },
+        { status: 400 }
+      );
+    }
+
+    const data = body as Record<string, unknown>;
+    const rating = data.rating;
+    const comment = data.comment;
+
     if (
       !Number.isInteger(rating) ||
-      rating < 1 ||
-      rating > 5
+      (rating as number) < 1 ||
+      (rating as number) > 5
     ) {
       return NextResponse.json(
         { error: "امتیاز باید بین ۱ تا ۵ باشد." },
@@ -45,7 +64,6 @@ export async function POST(
       );
     }
 
-    // 5. اعتبارسنجی توضیحات
     if (
       comment !== undefined &&
       comment !== null &&
@@ -67,8 +85,6 @@ export async function POST(
       );
     }
 
-    // 6. ثبت فقط برای سفارش متعلق به کاربر
-    // و فقط سفارش تحویل‌شده و بدون بازخورد
     const updated = await prisma.order.updateMany({
       where: {
         id: orderId,
@@ -77,12 +93,11 @@ export async function POST(
         feedbackRating: null,
       },
       data: {
-        feedbackRating: rating,
+        feedbackRating: rating as number,
         feedbackComment: cleanComment || null,
       },
     });
 
-    // 7. بررسی نتیجه
     if (updated.count !== 1) {
       const order = await prisma.order.findUnique({
         where: { id: orderId },
@@ -125,15 +140,22 @@ export async function POST(
         success: true,
         message: "بازخورد شما با موفقیت ثبت شد.",
       },
-      { status: 200 }
+      {
+        status: 200,
+        headers: {
+          "Cache-Control": "private, no-store, max-age=0",
+        },
+      }
     );
-
-  } catch (error) {
-    console.error("FEEDBACK API ERROR:", error);
-
+  } catch {
     return NextResponse.json(
       { error: "خطا در ثبت بازخورد. لطفاً دوباره تلاش کنید." },
-      { status: 500 }
+      {
+        status: 500,
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      }
     );
   }
 }

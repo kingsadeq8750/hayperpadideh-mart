@@ -365,35 +365,14 @@ export async function POST(request: Request) {
             break;
           }
 
+          
           if (transaction.status === "REQUESTING") {
-            const isStale =
-              transaction.createdAt.getTime() <=
-              Date.now() - 2 * 60 * 1000;
-
-            if (!isStale) {
-              uncertain = true;
-              break;
-            }
-
-            const staleUpdate =
-              await prisma.transaction.updateMany({
-                where: {
-                  id: transaction.id,
-                  status: "REQUESTING",
-                  authority: null,
-                },
-                data: {
-                  status: "FAILED",
-                },
-              });
-
-            if (staleUpdate.count !== 1) {
-              uncertain = true;
-              break;
-            }
-
-            continue;
-          }
+  // درخواست پرداخت هنوز نتیجه قطعی ندارد.
+  // حتی اگر قدیمی شده باشد، آن را FAILED نمی‌کنیم.
+  // رزرو موجودی باید تا تعیین تکلیف پرداخت حفظ شود.
+  uncertain = true;
+  break;
+}
 
           if (transaction.status === "PENDING") {
             if (
